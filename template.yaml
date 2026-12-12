@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Integracion de Lambda y S3
+
+Resources:
+  # 1. Creación del Bucket S3
+  MiBucketS3:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: mi-bucket-unico-proyecto-2026 # Debe ser un nombre único a nivel global
+
+  # 2. Creación de la Función Lambda
+  MiFuncionLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Runtime: python3.12
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref MiBucketS3 # Pasa el nombre del bucket como variable de entorno
+      Policies:
+        # Le da permisos a esta Lambda para leer y escribir en el bucket
+        - S3CrudPolicy:
+            BucketName: !Ref MiBucketS3
