@@ -13,7 +13,7 @@ import uuid
 
 import boto3
 
-from silly_backend import Character
+from silly_backend import Character, get_opening_clue
 from bedrock_client import BedrockClient, DEFAULT_MODEL
 from silly_game_logic import Game
 
@@ -44,6 +44,8 @@ def save_game(game_id: str, game: Game) -> None:
         ],
         "remaining": [c.name for c in game.remaining_characters],
         "case": game._case,
+        "case_number": game.case_number,
+        "setting": game.setting,
         "current_round": game.current_round,
         "status": game.status,
         "accusation_used": game.accusation_used,
@@ -76,6 +78,9 @@ def load_game(game_id: str) -> Game | None:
     by_name = {c.name: c for c in game.characters}
     game.remaining_characters = [by_name[n] for n in data["remaining"]]
     game._case = data["case"]
+    # Partidas guardadas antes de esta versión no tienen estos campos.
+    game.case_number = data.get("case_number")
+    game.setting = data.get("setting") or data["case"].get("setting")
     game._culprit_name = data["case"]["culprit"]
     game.current_round = data["current_round"]
     game.status = data["status"]
@@ -88,8 +93,14 @@ def load_game(game_id: str) -> Game | None:
 
 def public_state(game_id: str, game: Game) -> dict:
     remaining = {c.name for c in game.remaining_characters}
+    opening_clue = get_opening_clue(game._case)
     state = {
         "game_id": game_id,
+        "case_number": game.case_number,
+        "setting": game.setting,
+        "intro": game._case.get("intro"),
+        # Solo la descripción: ni el id ni a quién apunta.
+        "opening_clue": opening_clue["description"] if opening_clue else None,
         "round": game.current_round,
         "max_rounds": game.max_rounds,
         "status": game.status,

@@ -1,14 +1,24 @@
 import os
 import random
+import unicodedata
 from typing import Any
 
 from bedrock_client import BedrockClient, DEFAULT_MODEL
 
+from silly_backend import SETTINGS
+from silly_backend import generate_case_number
+from silly_backend import get_opening_clue
 from silly_backend import story_generation
 from silly_backend import character_generation
 from silly_backend import ask_question
 from silly_backend import accuse_character
 from silly_backend import Character
+
+
+def _normalize(name: str) -> str:
+    """Compara nombres sin importar mayúsculas, acentos ni espacios extra."""
+    decomposed = unicodedata.normalize("NFD", name.strip().casefold())
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
 
 
 def start_new_round(
@@ -30,7 +40,11 @@ class Game:
         self._client = client
         self._model = model
         self.characters = character_generation()
-        self._case = story_generation(self.characters, client, model)
+        self.case_number = generate_case_number()
+        self.setting = random.choice(SETTINGS)
+        self._case = story_generation(
+            self.characters, client, model, setting=self.setting
+        )
         self._culprit_name = self._case["culprit"]
         self.remaining_characters = list(self.characters)
         self.current_round = 1
@@ -50,10 +64,10 @@ class Game:
             character,
             question,
             self._client,
-            pressure_probability=self._pressure_probabilities[character_name],
+            pressure_probability=self._pressure_probabilities[character.name],
             model=self._model,
         )
-        self._pressure_probabilities[character_name] = result["pressure_probability"]
+        self._pressure_probabilities[character.name] = result["pressure_probability"]
         return result
 
     def accuse(self, character_name: str) -> dict[str, Any]:
@@ -128,8 +142,9 @@ class Game:
         }
 
     def _get_remaining_character(self, character_name: str) -> Character:
+        wanted = _normalize(character_name)
         for character in self.remaining_characters:
-            if character.name == character_name:
+            if _normalize(character.name) == wanted:
                 return character
         raise ValueError(f"{character_name} no está disponible en esta ronda.")
 
@@ -137,29 +152,45 @@ class Game:
         if self.status != "in_progress":
             raise RuntimeError("La partida ya terminó.")
 
+def print_case_intro(game: Game) -> None:
+    """Muestra el caso, el escenario, la introducción y la pista inicial."""
+    print(f"\n=== Caso #{game.case_number} ===")
+    print(f"Escenario: {game.setting}")
+    print(f"\n{game._case['intro']}")
+    opening_clue = get_opening_clue(game._case)
+    if opening_clue:
+        print(f"\nPista inicial: {opening_clue['description']}")
+    print()
+
+
 def main():
     # Usa tus credenciales de AWS (aws configure / variables de entorno).
     client = BedrockClient()
     model = os.environ.get("MODEL", DEFAULT_MODEL)
     game = Game(client, model)
+    print_case_intro(game)
     while game.status == "in_progress":
         print(f"Ronda {game.current_round}")
         print("Personajes restantes:")
         for character in game.remaining_characters:
             print(f"- {character.name}")
 
-        action = input("¿Quieres entrevistar (e) o acusar (a)? ")
-        if action == "e":
-            character_name = input("Nombre del personaje a entrevistar: ")
-            question = input("Pregunta: ")
-            result = game.interview(character_name, question)
-            print(result)
-        elif action == "a":
-            character_name = input("Nombre del personaje a acusar: ")
-            result = game.accuse(character_name)
-            print(result)
-        else:
-            print("Acción no válida.")
+        action = input("¿Quieres entrevistar (e) o acusar (a)? ").strip().lower()
+        try:
+            if action == "e":
+                character_name = input("Nombre del personaje a entrevistar: ").strip()
+                question = input("Pregunta: ").strip()
+                result = game.interview(character_name, question)
+                print(result)
+            elif action == "a":
+                character_name = input("Nombre del personaje a acusar: ").strip()
+                result = game.accuse(character_name)
+                print(result)
+            else:
+                print("Acción no válida.")
+        except (ValueError, RuntimeError) as error:
+            # Entrada inválida o respuesta rara del modelo: no pierdas la partida.
+            print(f"Error: {error}")
 
         if game.status != "in_progress":
             break
