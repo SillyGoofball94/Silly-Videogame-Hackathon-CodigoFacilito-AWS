@@ -1,5 +1,8 @@
+import os
 import random
 from typing import Any
+
+from bedrock_client import BedrockClient, DEFAULT_MODEL
 
 from silly_backend import story_generation
 from silly_backend import character_generation
@@ -23,7 +26,7 @@ class Game:
 
     max_rounds = 3
 
-    def __init__(self, client: Any, model: str = "gpt-4o-mini") -> None:
+    def __init__(self, client: Any, model: str = DEFAULT_MODEL) -> None:
         self._client = client
         self._model = model
         self.characters = character_generation()
@@ -135,9 +138,9 @@ class Game:
             raise RuntimeError("La partida ya terminó.")
 
 def main():
-    API_KEY = "YOUR_OPENAI_API_KEY"
-    client = Any
-    model = "YOU_MODEL_NAME"
+    # Usa tus credenciales de AWS (aws configure / variables de entorno).
+    client = BedrockClient()
+    model = os.environ.get("MODEL", DEFAULT_MODEL)
     game = Game(client, model)
     while game.status == "in_progress":
         print(f"Ronda {game.current_round}")

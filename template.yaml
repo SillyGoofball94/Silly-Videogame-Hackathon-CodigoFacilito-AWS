@@ -1,25 +1,75 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Integracion de Lambda y S3
+Description: Syntax Terror - backend del mystery game (Lambda + S3 + API)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30        # generar el caso tarda; el default de 3s no alcanza
+    MemorySize: 512
 
 Resources:
-  # 1. Creación del Bucket S3
-  MiBucketS3:
+  # Bucket privado donde se guarda cada partida como games/<id>.json
+  GamesBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: mi-bucket-unico-proyecto-2026 # Debe ser un nombre único a nivel global
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: BorrarPartidasViejas
+            Status: Enabled
+            Prefix: games/
+            ExpirationInDays: 7
 
-  # 2. Creación de la Función Lambda
-  MiFuncionLambda:
+  GameApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]        # cámbialo al dominio del front cuando lo tengan
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+
+  GameFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: src/
       Handler: app.lambda_handler
-      Runtime: python3.12
       Environment:
         Variables:
-          BUCKET_NAME: !Ref MiBucketS3 # Pasa el nombre del bucket como variable de entorno
+          BUCKET_NAME: !Ref GamesBucket
+          MODEL: global.amazon.nova-2-lite-v1:0
       Policies:
-        # Le da permisos a esta Lambda para leer y escribir en el bucket
         - S3CrudPolicy:
-            BucketName: !Ref MiBucketS3
+            BucketName: !Ref GamesBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/global.amazon.nova-2-lite-v1:0"
+                - "arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0"
+      Events:
+        NewGame:
+          Type: HttpApi
+          Properties: { ApiId: !Ref GameApi, Path: /games, Method: POST }
+        GetGame:
+          Type: HttpApi
+          Properties: { ApiId: !Ref GameApi, Path: /games/{id}, Method: GET }
+        Interview:
+          Type: HttpApi
+          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/interview, Method: POST }
+        Accuse:
+          Type: HttpApi
+          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/accuse, Method: POST }
+        EndRound:
+          Type: HttpApi
+          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/end-round, Method: POST }
+
+Outputs:
+  ApiUrl:
+    Description: URL base de la API (pásasela al front)
+    Value: !Sub "https://${GameApi}.execute-api.${AWS::Region}.amazonaws.com"

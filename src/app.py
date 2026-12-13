@@ -12,15 +12,15 @@ import os
 import uuid
 
 import boto3
-from openai import OpenAI
 
 from silly_backend import Character
-from game import Game
+from bedrock_client import BedrockClient, DEFAULT_MODEL
+from silly_game_logic import Game
 
 s3 = boto3.client("s3")
 BUCKET = os.environ["BUCKET_NAME"]
-MODEL = os.environ.get("MODEL", "gpt-4o-mini")
-client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+MODEL = os.environ.get("MODEL", DEFAULT_MODEL)
+client = BedrockClient()
 
 
 # ---------- Guardar / cargar partidas en S3 ----------

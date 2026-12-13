@@ -6,7 +6,7 @@ from typing import Any
 def story_generation(
     characters: list["Character"],
     client: Any,
-    model: str = "gpt-4o-mini",
+    model: str = "global.amazon.nova-2-lite-v1:0",
 ) -> dict[str, Any]:
     """Genera y valida la estructura básica de un caso privado."""
     if len(characters) != 5:
@@ -61,7 +61,7 @@ def story_generation(
     )
 
     if not response.choices or not response.choices[0].message.content:
-        raise RuntimeError("OpenAI no devolvió un caso.")
+        raise RuntimeError("El modelo no devolvió un caso.")
 
     case = json.loads(response.choices[0].message.content)
     if not isinstance(case, dict):
@@ -286,7 +286,7 @@ def ask_question(
     question: str,
     client: Any,
     pressure_probability: float = 0.15,
-    model: str = "gpt-4o-mini",
+    model: str = "global.amazon.nova-2-lite-v1:0",
 ) -> dict[str, Any]:
     """Entrevista a un personaje y devuelve la respuesta y el estado actualizado.
 
@@ -441,7 +441,7 @@ def ask_question(
     )
 
     if not response.choices or not response.choices[0].message.content:
-        raise RuntimeError("OpenAI no devolvió una respuesta al personaje.")
+        raise RuntimeError("El modelo no devolvió una respuesta al personaje.")
 
     result = json.loads(response.choices[0].message.content)
     if not isinstance(result, dict):
