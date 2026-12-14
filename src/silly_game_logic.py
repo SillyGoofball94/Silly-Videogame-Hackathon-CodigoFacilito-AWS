@@ -6,6 +6,7 @@ from typing import Any
 from bedrock_client import BedrockClient, DEFAULT_MODEL
 
 from silly_backend import SETTINGS
+from silly_backend import SETTINGS_EN
 from silly_backend import generate_case_number
 from silly_backend import get_opening_clue
 from silly_backend import story_generation
@@ -13,6 +14,8 @@ from silly_backend import character_generation
 from silly_backend import ask_question
 from silly_backend import accuse_character
 from silly_backend import Character
+from silly_backend import normalize_language
+from silly_backend import _message
 
 
 def _normalize(name: str) -> str:
@@ -42,15 +45,22 @@ class Game:
         client: Any,
         model: str = DEFAULT_MODEL,
         case_number: str | None = None,
+        language: str = "es",
     ) -> None:
         self._client = client
         self._model = model
-        self.characters = character_generation()
+        self.language = normalize_language(language)
+        self.characters = character_generation(self.language)
         # Si quien crea la partida ya reservó un número único, se usa ese.
         self.case_number = case_number or generate_case_number()
-        self.setting = random.choice(SETTINGS)
+        settings = SETTINGS if self.language == "es" else SETTINGS_EN
+        self.setting = random.choice(settings)
         self._case = story_generation(
-            self.characters, client, model, setting=self.setting
+            self.characters,
+            client,
+            model,
+            setting=self.setting,
+            language=self.language,
         )
         self._culprit_name = self._case["culprit"]
         self.remaining_characters = list(self.characters)
@@ -70,8 +80,13 @@ class Game:
         self._require_active_game()
         if self.questions_used >= self.max_questions_per_round:
             raise RuntimeError(
-                f"Ya usaste tus {self.max_questions_per_round} preguntas de esta "
-                "ronda. Acusa a alguien o termina la ronda."
+                _message(
+                    self.language,
+                    f"Ya usaste tus {self.max_questions_per_round} preguntas de esta "
+                    "ronda. Acusa a alguien o termina la ronda.",
+                    f"You have used all {self.max_questions_per_round} questions "
+                    "this round. Accuse someone or end the round.",
+                )
             )
         character = self._get_remaining_character(character_name)
         result = ask_question(
@@ -82,6 +97,7 @@ class Game:
             pressure_probability=self._pressure_probabilities[character.name],
             model=self._model,
             history=self.conversations.get(character.name, []),
+            language=self.language,
         )
         self._pressure_probabilities[character.name] = result["pressure_probability"]
         # Solo cuenta si la pregunta se respondió (un error no gasta pregunta).
@@ -95,7 +111,11 @@ class Game:
         """Acusa a un personaje; una acusación falsa termina la ronda."""
         self._require_active_game()
         if self.accusation_used:
-            raise RuntimeError("Ya se hizo una acusación en esta ronda.")
+            raise RuntimeError(_message(
+                self.language,
+                "Ya se hizo una acusación en esta ronda.",
+                "An accusation has already been made this round.",
+            ))
 
         accused = self._get_remaining_character(character_name)
         self.accusation_used = True
@@ -168,11 +188,19 @@ class Game:
         for character in self.remaining_characters:
             if _normalize(character.name) == wanted:
                 return character
-        raise ValueError(f"{character_name} no está disponible en esta ronda.")
+        raise ValueError(_message(
+            self.language,
+            f"{character_name} no está disponible en esta ronda.",
+            f"{character_name} is not available this round.",
+        ))
 
     def _require_active_game(self) -> None:
         if self.status != "in_progress":
-            raise RuntimeError("La partida ya terminó.")
+            raise RuntimeError(_message(
+                self.language,
+                "La partida ya terminó.",
+                "The game has already ended.",
+            ))
 
 def print_case_intro(game: Game) -> None:
     """Muestra el caso, el escenario, la introducción y la pista inicial."""
