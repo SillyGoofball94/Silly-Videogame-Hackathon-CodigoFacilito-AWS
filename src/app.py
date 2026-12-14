@@ -167,7 +167,14 @@ def lambda_handler(event, context):
             return _resp(200, public_state(game_id, game))
 
         if route == "POST /games/{id}/interview":
-            result = game.interview(body.get("character", ""), body.get("question", ""))
+            interview = game.interview(
+                body.get("character", ""),
+                body.get("question", ""),
+            )
+            result = {
+                "answer": interview["answer"],
+                "conversation_ended": interview["conversation_ended"],
+            }
         elif route == "POST /games/{id}/accuse":
             result = game.accuse(body.get("character", ""))
         elif route == "POST /games/{id}/end-round":

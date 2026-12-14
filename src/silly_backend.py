@@ -428,12 +428,12 @@ def ask_question(
     pressure_probability = float(pressure_probability)
     if pressure == 5:
         return {
-            "answer": "El personaje se niega a continuar y corta la conversación.",
+            "answer": "No tengo nada más que aportar sobre eso.",
             "is_avoiding": True,
             "new_pressure": pressure,
             "pressure_cause": "none",
             "pressure_probability": pressure_probability,
-            "conversation_ended": True,
+            "conversation_ended": False,
         }
 
     random_pressure_triggered = random.random() < pressure_probability
@@ -545,17 +545,16 @@ def ask_question(
                     "contrario, mantenla. "
                     "Ajusta el tono a new_pressure: de 0 a 1 está relativamente calmado; "
                     "de 2 a 3 se nota nervioso o defensivo; de 4 a 5 está muy nervioso "
-                    "e irritable. Si new_pressure es 5, no reveles información útil, "
-                    "responde brevemente que cortas la conversación, establece "
-                    "is_avoiding y conversation_ended como true. Si new_pressure es "
-                    "menor que 5, conversation_ended debe ser false. "
+                    "e irritable. Si current_pressure o new_pressure es 5, responde "
+                    "con irritación y evasivas, sin revelar pistas, hechos nuevos ni "
+                    "detalles útiles; el jugador puede seguir preguntando. "
                     "Decide is_avoiding: true si evade, cambia de tema, "
                     "responde vagamente o se niega; false si responde directamente. "
                     "Devuelve únicamente JSON con esta forma: "
                     '{"answer":string,"is_avoiding":boolean,'
                     '"question_exposes_guilt":boolean,"pressure_cause":'
                     '"guilt_exposure|question_probability|both|none",'
-                    '"new_pressure":integer,"conversation_ended":boolean}.'
+                    '"new_pressure":integer}.'
                 ),
             },
             {
@@ -586,15 +585,12 @@ def ask_question(
     question_exposes_guilt = result.get("question_exposes_guilt")
     pressure_cause = result.get("pressure_cause")
     new_pressure = result.get("new_pressure")
-    conversation_ended = result.get("conversation_ended")
     if not isinstance(answer, str) or not answer.strip():
         raise ValueError("La respuesta del personaje está vacía o es inválida.")
     if not isinstance(is_avoiding, bool):
         raise ValueError("El indicador is_avoiding debe ser booleano.")
     if not isinstance(question_exposes_guilt, bool):
         raise ValueError("El indicador question_exposes_guilt debe ser booleano.")
-    if not isinstance(conversation_ended, bool):
-        raise ValueError("El indicador conversation_ended debe ser booleano.")
     if not is_guilty and question_exposes_guilt:
         raise ValueError("Un personaje inocente no puede tener presión por culpabilidad.")
 
@@ -625,10 +621,9 @@ def ask_question(
         or new_pressure != expected_pressure
     ):
         raise ValueError("La nueva presión no coincide con las reglas de la partida.")
-    if conversation_ended != (new_pressure == 5):
-        raise ValueError("El estado de la conversación no coincide con la presión.")
-    if conversation_ended and not is_avoiding:
-        raise ValueError("Al cortar la conversación, el personaje debe evadir.")
+    if new_pressure == 5:
+        answer = "No tengo nada más que aportar sobre eso."
+        is_avoiding = True
 
     character.current_pressure = new_pressure
 
@@ -638,7 +633,7 @@ def ask_question(
         "new_pressure": new_pressure,
         "pressure_cause": pressure_cause,
         "pressure_probability": next_pressure_probability,
-        "conversation_ended": conversation_ended,
+        "conversation_ended": False,
     }
 
 def accuse_character(

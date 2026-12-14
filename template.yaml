@@ -69,6 +69,101 @@ Resources:
           Type: HttpApi
           Properties: { ApiId: !Ref GameApi, Path: /games/{id}/end-round, Method: POST }
 
+# POR VALIDAR
+# Infraestructura opcional para alojar el frontend estatico en S3 y servirlo
+# por HTTPS mediante CloudFront. No crea recursos mientras este bloque siga
+# comentado. Antes de habilitarlo, revisar costos, dominio y despliegue de archivos.
+#
+#   FrontendBucket:
+#     Type: AWS::S3::Bucket
+#     Properties:
+#       PublicAccessBlockConfiguration:
+#         BlockPublicAcls: true
+#         BlockPublicPolicy: true
+#         IgnorePublicAcls: true
+#         RestrictPublicBuckets: true
+#       BucketEncryption:
+#         ServerSideEncryptionConfiguration:
+#           - ServerSideEncryptionByDefault:
+#               SSEAlgorithm: AES256
+#
+#   FrontendOriginAccessControl:
+#     Type: AWS::CloudFront::OriginAccessControl
+#     Properties:
+#       OriginAccessControlConfig:
+#         Name: !Sub "${AWS::StackName}-frontend-oac"
+#         Description: Acceso de CloudFront al bucket privado del frontend
+#         OriginAccessControlOriginType: s3
+#         SigningBehavior: always
+#         SigningProtocol: sigv4
+#
+#   FrontendDistribution:
+#     Type: AWS::CloudFront::Distribution
+#     Properties:
+#       DistributionConfig:
+#         Enabled: true
+#         DefaultRootObject: index.html
+#         HttpVersion: http2and3
+#         IPV6Enabled: true
+#         PriceClass: PriceClass_100
+#         Origins:
+#           - Id: FrontendS3Origin
+#             DomainName: !GetAtt FrontendBucket.RegionalDomainName
+#             OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+#             S3OriginConfig:
+#               OriginAccessIdentity: ""
+#         DefaultCacheBehavior:
+#           TargetOriginId: FrontendS3Origin
+#           ViewerProtocolPolicy: redirect-to-https
+#           AllowedMethods: [GET, HEAD]
+#           CachedMethods: [GET, HEAD]
+#           Compress: true
+#           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+#         ViewerCertificate:
+#           CloudFrontDefaultCertificate: true
+#           MinimumProtocolVersion: TLSv1.2_2021
+#
+#   FrontendBucketPolicy:
+#     Type: AWS::S3::BucketPolicy
+#     Properties:
+#       Bucket: !Ref FrontendBucket
+#       PolicyDocument:
+#         Version: "2012-10-17"
+#         Statement:
+#           - Sid: AllowCloudFrontReadOnly
+#             Effect: Allow
+#             Principal:
+#               Service: cloudfront.amazonaws.com
+#             Action: s3:GetObject
+#             Resource: !Sub "${FrontendBucket.Arn}/*"
+#             Condition:
+#               StringEquals:
+#                 AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
+#
+# Al habilitar el hosting, agregar estos outputs bajo el bloque Outputs existente:
+#   FrontendUrl:
+#     Description: URL HTTPS publica del frontend
+#     Value: !Sub "https://${FrontendDistribution.DomainName}"
+#   FrontendBucketName:
+#     Description: Bucket donde se deben subir los archivos de frontend/
+#     Value: !Ref FrontendBucket
+#   FrontendDistributionId:
+#     Description: ID para invalidar la cache de CloudFront al publicar cambios
+#     Value: !Ref FrontendDistribution
+#
+# El despliegue de SAM crea el bucket y CloudFront, pero no sube frontend/.
+# Despues del deploy, subir los archivos estaticos del frontend con:
+#   aws s3 sync frontend/ s3://<FrontendBucketName>
+#
+# Al publicar cambios, invalidar la cache para que CloudFront entregue los archivos nuevos:
+#   aws cloudfront create-invalidation \
+#     --distribution-id <FrontendDistributionId> \
+#     --paths "/*"
+#
+# La URL del frontend servira la UI estatica. La URL de la API se configurara
+# por separado cuando el endpoint del backend este definido; por eso esta propuesta
+# no modifica GameApi, CORS ni frontend/config.js.
+
 Outputs:
   ApiUrl:
     Description: URL base de la API (pásasela al front)
