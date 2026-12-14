@@ -35,12 +35,19 @@ class Game:
     """Orquesta una partida de tres rondas."""
 
     max_rounds = 3
+    max_questions_per_round = 3
 
-    def __init__(self, client: Any, model: str = DEFAULT_MODEL) -> None:
+    def __init__(
+        self,
+        client: Any,
+        model: str = DEFAULT_MODEL,
+        case_number: str | None = None,
+    ) -> None:
         self._client = client
         self._model = model
         self.characters = character_generation()
-        self.case_number = generate_case_number()
+        # Si quien crea la partida ya reservó un número único, se usa ese.
+        self.case_number = case_number or generate_case_number()
         self.setting = random.choice(SETTINGS)
         self._case = story_generation(
             self.characters, client, model, setting=self.setting
@@ -50,6 +57,9 @@ class Game:
         self.current_round = 1
         self.status = "in_progress"
         self.accusation_used = False
+        self.questions_used = 0
+        # Lo que cada personaje ya contestó: {nombre: [{"question", "answer"}]}
+        self.conversations: dict[str, list[dict[str, str]]] = {}
         self._pressure_probabilities = {
             character.name: 0.15 for character in self.characters
         }
@@ -58,6 +68,11 @@ class Game:
     def interview(self, character_name: str, question: str) -> dict[str, Any]:
         """Entrevista a un personaje que siga en la partida."""
         self._require_active_game()
+        if self.questions_used >= self.max_questions_per_round:
+            raise RuntimeError(
+                f"Ya usaste tus {self.max_questions_per_round} preguntas de esta "
+                "ronda. Acusa a alguien o termina la ronda."
+            )
         character = self._get_remaining_character(character_name)
         result = ask_question(
             self._case,
@@ -66,8 +81,14 @@ class Game:
             self._client,
             pressure_probability=self._pressure_probabilities[character.name],
             model=self._model,
+            history=self.conversations.get(character.name, []),
         )
         self._pressure_probabilities[character.name] = result["pressure_probability"]
+        # Solo cuenta si la pregunta se respondió (un error no gasta pregunta).
+        self.questions_used += 1
+        self.conversations.setdefault(character.name, []).append(
+            {"question": question.strip(), "answer": result["answer"]}
+        )
         return result
 
     def accuse(self, character_name: str) -> dict[str, Any]:
@@ -130,6 +151,7 @@ class Game:
 
         self.current_round += 1
         self.accusation_used = False
+        self.questions_used = 0
         start_new_round(
             self.remaining_characters,
             false_accusation_last_round=false_accusation_last_round,
@@ -171,6 +193,11 @@ def main():
     print_case_intro(game)
     while game.status == "in_progress":
         print(f"Ronda {game.current_round}")
+        print(
+            "Preguntas restantes: "
+            f"{game.max_questions_per_round - game.questions_used}"
+            f"/{game.max_questions_per_round}"
+        )
         print("Personajes restantes:")
         for character in game.remaining_characters:
             print(f"- {character.name}")

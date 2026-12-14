@@ -9,11 +9,13 @@ Rutas (API Gateway HTTP API):
 """
 import json
 import os
+import random
 import uuid
 
 import boto3
+from botocore.exceptions import ClientError
 
-from silly_backend import Character, get_opening_clue
+from silly_backend import Character, generate_case_number, get_opening_clue
 from bedrock_client import BedrockClient, DEFAULT_MODEL
 from silly_game_logic import Game
 
@@ -27,6 +29,60 @@ client = BedrockClient()
 
 def _key(game_id: str) -> str:
     return f"games/{game_id}.json"
+
+
+# ---------- Números de caso que nunca se repiten ----------
+# Cada número usado queda como un objeto case-numbers/<número> que NO caduca
+# (el bucket solo borra games/), así que un número no vuelve a salir.
+
+CASE_NUMBER_PREFIX = "case-numbers/"
+MAX_CASE_NUMBERS = 9999  # números 0001 a 9999
+
+
+def _claim_case_number(number: str, game_id: str) -> bool:
+    """Reserva el número. Escritura condicional: falla si ya existe (es atómica)."""
+    try:
+        s3.put_object(
+            Bucket=BUCKET,
+            Key=f"{CASE_NUMBER_PREFIX}{number}",
+            Body=game_id.encode(),
+            IfNoneMatch="*",
+        )
+        return True
+    except ClientError as error:
+        code = error.response.get("Error", {}).get("Code")
+        if code in ("PreconditionFailed", "ConditionalRequestConflict"):
+            return False
+        raise
+
+
+def reserve_case_number(game_id: str) -> str:
+    """Devuelve un número de caso de 4 dígitos que nunca se haya usado."""
+    for _ in range(25):
+        number = generate_case_number()
+        if _claim_case_number(number, game_id):
+            return number
+
+    # Quedan pocos libres: se busca entre los que no se han usado.
+    used = set()
+    paginator = s3.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=CASE_NUMBER_PREFIX):
+        for item in page.get("Contents", []):
+            used.add(item["Key"][len(CASE_NUMBER_PREFIX):])
+    free = [f"{n:04d}" for n in range(1, MAX_CASE_NUMBERS + 1) if f"{n:04d}" not in used]
+    random.shuffle(free)
+    for number in free[:25]:
+        if _claim_case_number(number, game_id):
+            return number
+    raise RuntimeError("Se agotaron los números de caso disponibles.")
+
+
+def release_case_number(number: str) -> None:
+    """Libera un número si la partida no llegó a crearse."""
+    try:
+        s3.delete_object(Bucket=BUCKET, Key=f"{CASE_NUMBER_PREFIX}{number}")
+    except ClientError:
+        pass  # peor caso: ese número se pierde, pero nunca se repite
 
 
 def save_game(game_id: str, game: Game) -> None:
@@ -49,6 +105,8 @@ def save_game(game_id: str, game: Game) -> None:
         "current_round": game.current_round,
         "status": game.status,
         "accusation_used": game.accusation_used,
+        "questions_used": game.questions_used,
+        "conversations": game.conversations,
         "pressure_probabilities": game._pressure_probabilities,
     }
     s3.put_object(
@@ -85,6 +143,8 @@ def load_game(game_id: str) -> Game | None:
     game.current_round = data["current_round"]
     game.status = data["status"]
     game.accusation_used = data["accusation_used"]
+    game.questions_used = data.get("questions_used", 0)  # partidas viejas: 0
+    game.conversations = data.get("conversations", {})  # partidas viejas: sin memoria
     game._pressure_probabilities = data["pressure_probabilities"]
     return game
 
@@ -105,6 +165,8 @@ def public_state(game_id: str, game: Game) -> dict:
         "max_rounds": game.max_rounds,
         "status": game.status,
         "accusation_used": game.accusation_used,
+        "questions_used": game.questions_used,
+        "max_questions": game.max_questions_per_round,
         "crime": game._case["crime"],
         "characters": [
             {
@@ -148,8 +210,13 @@ def lambda_handler(event, context):
     try:
         if route == "POST /games":
             game_id = str(uuid.uuid4())
-            game = Game(client, MODEL)
-            save_game(game_id, game)
+            case_number = reserve_case_number(game_id)
+            try:
+                game = Game(client, MODEL, case_number=case_number)
+                save_game(game_id, game)
+            except Exception:
+                release_case_number(case_number)
+                raise
             return _resp(201, public_state(game_id, game))
 
         # Todas las demás rutas llevan {id}

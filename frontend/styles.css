@@ -159,9 +159,47 @@ textarea:focus-visible {
 }
 
 .menu-actions {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+/* Lupa que gira mientras se prepara el caso (solo se dibuja al cargar). */
+.loading-lupa {
+  position: absolute;
+  top: 50%;
+  left: -116px; /* al girar su cuadro mide ~119px: deja aire para no rozar el botón; puede salirse del papel */
+  width: 84px;
+  height: 84px;
+  margin-top: -42px;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45)); /* se ve igual sobre el papel y sobre el fondo oscuro */
+  pointer-events: none;
+  animation: lupa-spin 1.3s linear infinite;
+}
+
+@keyframes lupa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-lupa {
+    animation-duration: 4s;
+  }
+}
+
+/* Sin margen a la izquierda para la lupa: va centrada arriba de los botones. */
+@media (max-width: 920px) {
+  .loading-lupa {
+    position: static;
+    grid-column: 1 / -1; /* ocupa toda la fila para no desordenar los botones */
+    justify-self: center;
+    width: 72px;
+    height: 72px;
+    margin: 0 0 4px;
+  }
 }
 
 .button {
@@ -226,6 +264,50 @@ textarea:focus-visible {
 
 .stamp-green {
   color: var(--green);
+}
+
+.stamp-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  flex-shrink: 0;
+}
+
+.warning-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.warning-stamp {
+  transform: rotate(3deg);
+}
+
+.warning-text {
+  margin: 0;
+  max-width: 190px;
+  text-wrap: balance;
+  color: var(--red);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.questions-left {
+  margin: 12px 0 0;
+  color: #76694f;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.questions-left-empty {
+  color: var(--red);
 }
 
 .topbar {
@@ -303,6 +385,14 @@ textarea:focus-visible {
   min-height: 62px;
   padding: 12px 14px;
   background: rgba(255, 249, 229, 0.48);
+}
+
+.fact-box-wide {
+  grid-column: 1 / -1;
+}
+
+.fact-box-clue {
+  border-left: 4px solid var(--red);
 }
 
 .fact-label,
@@ -483,7 +573,7 @@ textarea:focus-visible {
 
 .lower-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 20px;
 }
@@ -546,8 +636,7 @@ textarea:focus-visible {
   margin-top: 12px;
 }
 
-.question-input,
-.notes-input {
+.question-input {
   width: 100%;
   border: 1px solid #4b4030;
   border-radius: 0;
@@ -559,14 +648,6 @@ textarea:focus-visible {
   min-height: 44px;
   padding: 10px;
   resize: vertical;
-}
-
-.notes-input {
-  min-height: 118px;
-  padding: 11px;
-  resize: vertical;
-  font-size: 0.72rem;
-  line-height: 1.5;
 }
 
 .empty-state {
@@ -749,6 +830,7 @@ textarea:focus-visible {
   .lower-grid {
     grid-template-columns: 1fr;
   }
+
 
   .suspect-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

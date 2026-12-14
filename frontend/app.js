@@ -34,6 +34,17 @@ function readSavedGames() {
   }
 }
 
+// Quita del historial una partida que ya no existe en el backend (p. ej. borrada de S3).
+function forgetGame(id) {
+  try {
+    const entries = readSavedGames().filter((entry) => entry.id !== id);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+    localStorage.removeItem(transcriptKey(id));
+  } catch (error) {
+    console.warn("No se pudo limpiar el historial local.", error);
+  }
+}
+
 function rememberGame(state) {
   const entries = readSavedGames().filter((entry) => entry.id !== state.game_id);
   entries.unshift({
@@ -105,7 +116,9 @@ async function request(path, { method = "GET", body } = {}) {
     }
   }
   if (!response.ok) {
-    throw new Error(data.error || `La solicitud falló (HTTP ${response.status}).`);
+    const failure = new Error(data.error || `La solicitud falló (HTTP ${response.status}).`);
+    failure.status = response.status;
+    throw failure;
   }
   return data;
 }
@@ -134,14 +147,15 @@ function renderHome() {
     <section class="paper-panel menu-panel">
       <span class="file-tab">Expediente central</span>
       <p class="eyebrow">Una verdad entre cinco versiones</p>
-      <h1 class="display-title">Cada quien tiene<br />una coartada.</h1>
+      <h1 class="display-title">Caso secreto</h1>
       <p class="intro-copy">
-        Interroga a los sospechosos, estudia sus contradicciones y descubre quién
+        Cada quien tiene una coartada. Interroga a los sospechosos, estudia sus contradicciones y descubre quién
         cometió el crimen antes de que desaparezca.
       </p>
       ${errorMessage ? `<p class="error-notice" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
       ${notice ? `<p class="game-notice" role="status">${escapeHtml(notice)}</p>` : ""}
       <div class="menu-actions">
+        ${busy ? '<img class="loading-lupa" src="./lupa.png?v=2" alt="" aria-hidden="true" />' : ""}
         <button class="button button-primary" data-action="new-game" ${busy ? "disabled" : ""}>
           ${busy ? "Preparando caso…" : "Nueva partida"}
         </button>
@@ -184,14 +198,31 @@ async function showHistory() {
     return;
   }
 
-  historyItems = await Promise.all(saved.map(async (entry) => {
+  // De 3 en 3: con la API local (sam) cada petición abre un contenedor de Docker,
+  // y pedir todas a la vez hacía que algunas fallaran con 502.
+  const loadEntry = async (entry) => {
     try {
       const state = await request(`/games/${encodeURIComponent(entry.id)}`);
       return { entry, state };
     } catch (error) {
+      // 404 = la partida ya no existe: se borra del historial. Un error de
+      // conexión no la borra, porque la partida puede seguir existiendo.
+      if (error.status === 404) {
+        forgetGame(entry.id);
+        return null;
+      }
       return { entry, error: error.message };
     }
+  };
+  const loaded = new Array(saved.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, saved.length) }, async () => {
+    while (next < saved.length) {
+      const index = next++;
+      loaded[index] = await loadEntry(saved[index]);
+    }
   }));
+  historyItems = loaded.filter(Boolean);
   busy = false;
   renderHistory();
 }
@@ -322,15 +353,23 @@ function renderInterviewPanel() {
       <span class="chat-speaker">${message.role === "player" ? "Detective" : escapeHtml(character.name)}</span>
       ${escapeHtml(message.text)}
     </div>`).join("");
-  const disabled = busy || !character.available;
+  const maxQuestions = Number(gameState.max_questions) || 3;
+  const questionsLeft = Math.max(0, maxQuestions - (Number(gameState.questions_used) || 0));
+  const outOfQuestions = questionsLeft === 0;
+  const disabled = busy || !character.available || outOfQuestions;
 
   return `
     <section class="subpanel">
       <p class="eyebrow">Interrogatorio en curso</p>
       <h2>${escapeHtml(character.name)}</h2>
-      <div class="transcript" aria-live="polite">
+      <div class="transcript" aria-live="polite" data-character="${escapeHtml(character.name)}" data-count="${messages.length}">
         ${transcript || '<p class="empty-state">Aún no has hecho preguntas a este personaje.</p>'}
       </div>
+      <p class="questions-left ${outOfQuestions ? "questions-left-empty" : ""}">
+        ${outOfQuestions
+          ? "Ya no te quedan preguntas en esta ronda. Acusa a alguien o termina la ronda."
+          : `Preguntas restantes: ${questionsLeft} / ${maxQuestions}`}
+      </p>
       ${character.pressure >= 5
         ? '<p class="game-notice">La presión está al máximo. Puedes seguir preguntando, pero no obtendrás información útil.</p>'
         : ""}
@@ -344,25 +383,6 @@ function renderInterviewPanel() {
       </form>`;
 }
 
-function renderNotebook() {
-  const state = gameState;
-  const notes = localStorage.getItem(`syntax-terror-notes-${gameId}`) || "";
-  return `
-    <aside class="subpanel">
-      <p class="eyebrow">Libreta del detective</p>
-      <h2>Expediente</h2>
-      <span class="micro-label">El crimen</span>
-      <p class="empty-state">${escapeHtml(state.crime?.description)}</p>
-      <span class="micro-label">Lugar</span>
-      <p class="empty-state">${escapeHtml(state.crime?.location)} · ${escapeHtml(state.crime?.time)}</p>
-      ${state.opening_clue
-        ? `<span class="micro-label">Pista inicial</span><p class="opening-clue">${escapeHtml(state.opening_clue)}</p>`
-        : ""}
-      <label class="micro-label" for="detective-notes">Tus notas</label>
-      <textarea id="detective-notes" class="notes-input" placeholder="Anota sospechas y contradicciones…">${escapeHtml(notes)}</textarea>
-    </aside>`;
-}
-
 function renderGame() {
   screen = "game";
   const state = gameState;
@@ -372,6 +392,15 @@ function renderGame() {
   }
 
   const characters = Array.isArray(state.characters) ? state.characters : [];
+  // Para no perder el scroll del chat al redibujar la pantalla.
+  const previousChat = document.querySelector(".transcript");
+  const previousScroll = previousChat
+    ? {
+        top: previousChat.scrollTop,
+        character: previousChat.dataset.character,
+        count: previousChat.dataset.count,
+      }
+    : null;
   app.innerHTML = `
     <header class="topbar">
       <div class="topbar-left">
@@ -394,16 +423,28 @@ function renderGame() {
       <div class="case-heading">
         <div>
           <p class="eyebrow">Expediente · ${escapeHtml(state.setting)}</p>
-          <h1>${escapeHtml(state.intro || "Una muerte. Cinco sospechosos. Una verdad.")}</h1>
+          <h1>${state.case_number ? `Caso #${escapeHtml(state.case_number)}` : "Expediente"}</h1>
         </div>
-        <span class="stamp">Confidencial</span>
+        <div class="stamp-stack">
+          <span class="stamp">Confidencial</span>
+          <div class="warning-sign">
+            <span class="stamp warning-stamp">Warning</span>
+            <p class="warning-text">Tienes ${escapeHtml(state.max_questions || 3)} preguntas por ronda</p>
+          </div>
+        </div>
       </div>
       ${notice ? `<p class="game-notice" role="status">${escapeHtml(notice)}</p>` : ""}
       ${errorMessage ? `<p class="error-notice" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
       <div class="crime-facts">
+        ${state.intro
+          ? `<div class="fact-box fact-box-wide"><span class="fact-label">Contexto</span><span class="fact-value">${escapeHtml(state.intro)}</span></div>`
+          : ""}
         <div class="fact-box"><span class="fact-label">Qué pasó</span><span class="fact-value">${escapeHtml(state.crime?.description)}</span></div>
         <div class="fact-box"><span class="fact-label">Dónde</span><span class="fact-value">${escapeHtml(state.crime?.location)}</span></div>
         <div class="fact-box"><span class="fact-label">Cuándo</span><span class="fact-value">${escapeHtml(state.crime?.time)}</span></div>
+        ${state.opening_clue
+          ? `<div class="fact-box fact-box-wide fact-box-clue"><span class="fact-label">Pista inicial</span><span class="fact-value">${escapeHtml(state.opening_clue)}</span></div>`
+          : ""}
       </div>
       <div class="section-heading">
         <h2>Sospechosos</h2>
@@ -412,9 +453,20 @@ function renderGame() {
       <div class="suspect-grid">${characters.map(renderSuspectCard).join("")}</div>
       <div class="lower-grid">
         ${renderInterviewPanel()}
-        ${renderNotebook()}
       </div>
     </section>`;
+  scrollChat(previousScroll);
+}
+
+// Si hay un mensaje nuevo (o se cambió de personaje) el chat baja hasta lo más
+// reciente; si no, respeta el scroll que el jugador haya hecho a mano.
+function scrollChat(previous) {
+  const chat = document.querySelector(".transcript");
+  if (!chat) return;
+  const changed = !previous
+    || previous.character !== chat.dataset.character
+    || previous.count !== chat.dataset.count;
+  chat.scrollTop = changed ? chat.scrollHeight : previous.top;
 }
 
 function renderFinal() {
@@ -582,16 +634,6 @@ app.addEventListener("submit", async (event) => {
   if (event.target.id !== "question-form") return;
   event.preventDefault();
   await submitQuestion(event.target);
-});
-
-app.addEventListener("input", (event) => {
-  if (event.target.id !== "detective-notes" || !gameId) return;
-  try {
-    localStorage.setItem(`syntax-terror-notes-${gameId}`, event.target.value);
-  } catch (error) {
-    notice = "No se pudieron guardar las notas en este navegador.";
-    console.warn(notice, error);
-  }
 });
 
 renderHome();

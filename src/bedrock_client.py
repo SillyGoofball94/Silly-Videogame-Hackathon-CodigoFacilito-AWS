@@ -8,6 +8,8 @@ import re
 from types import SimpleNamespace
 
 import boto3
+from botocore.config import Config
+from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
 
 DEFAULT_MODEL = "global.amazon.nova-2-lite-v1:0"
 DEFAULT_REGION = "us-east-1"
@@ -42,7 +44,12 @@ class _Completions:
         if system:
             kwargs["system"] = system
 
-        response = self._runtime.converse(**kwargs)
+        try:
+            response = self._runtime.converse(**kwargs)
+        except (ReadTimeoutError, ConnectTimeoutError) as error:
+            # RuntimeError: story_generation lo trata como un intento fallido y
+            # reintenta, en vez de dejar al jugador esperando varios minutos.
+            raise RuntimeError("El modelo tardó demasiado en responder.") from error
         parts = response["output"]["message"]["content"]
         text = "".join(p.get("text", "") for p in parts)
         if response_format and response_format.get("type") == "json_object":
@@ -59,5 +66,12 @@ class BedrockClient:
             region_name=region_name
             or os.environ.get("AWS_REGION")
             or DEFAULT_REGION,
+            # Sin esto boto3 espera 60 s y reintenta 5 veces: una llamada atascada
+            # bloqueaba la partida varios minutos.
+            config=Config(
+                connect_timeout=5,
+                read_timeout=40,
+                retries={"max_attempts": 2, "mode": "standard"},
+            ),
         )
         self.chat = SimpleNamespace(completions=_Completions(runtime))

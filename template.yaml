@@ -58,16 +58,16 @@ Resources:
           Properties: { ApiId: !Ref GameApi, Path: /games, Method: POST }
         GetGame:
           Type: HttpApi
-          Properties: { ApiId: !Ref GameApi, Path: /games/{id}, Method: GET }
+          Properties: { ApiId: !Ref GameApi, Path: "/games/{id}", Method: GET }
         Interview:
           Type: HttpApi
-          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/interview, Method: POST }
+          Properties: { ApiId: !Ref GameApi, Path: "/games/{id}/interview", Method: POST }
         Accuse:
           Type: HttpApi
-          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/accuse, Method: POST }
+          Properties: { ApiId: !Ref GameApi, Path: "/games/{id}/accuse", Method: POST }
         EndRound:
           Type: HttpApi
-          Properties: { ApiId: !Ref GameApi, Path: /games/{id}/end-round, Method: POST }
+          Properties: { ApiId: !Ref GameApi, Path: "/games/{id}/end-round", Method: POST }
 
 # POR VALIDAR
 # Infraestructura opcional para alojar el frontend estatico en S3 y servirlo

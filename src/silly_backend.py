@@ -4,20 +4,51 @@ import re
 from typing import Any
 
 # Escenarios posibles; se elige uno al azar en código y se le pasa a la IA.
+# Cada nombre es único y deja claro qué tipo de lugar o evento es.
 SETTINGS = [
-    "una fiesta de cumpleaños",
-    "un crucero",
-    "un museo",
-    "un hotel antiguo",
-    "una boda",
-    "un tren nocturno",
-    "un estudio de televisión",
-    "un viñedo",
-    "una mansión en la montaña",
-    "un teatro de ópera",
-    "un faro en una isla",
-    "un casino de lujo",
-    "una biblioteca histórica",
+    # Fiesta de cumpleaños
+    "El Cumpleaños de Medianoche",
+    "Cumpleaños en la Casa de los Espejos",
+    "El Último Cumpleaños de la Condesa",
+    # Crucero
+    "Crucero Aurora Negra",
+    "Crucero Estrella Rota",
+    "El Crucero de las Mareas Rojas",
+    # Museo
+    "Museo de los Susurros",
+    "El Museo de las Máscaras Rotas",
+    "Museo Eclipse",
+    # Hotel antiguo
+    "Hotel Ocaso Dorado",
+    "El Gran Hotel de las Sombras",
+    "Hotel Cuervo Blanco",
+    # Boda
+    "La Boda de las Sombras",
+    "Boda de Sangre en la Hacienda",
+    "La Boda del Cuervo",
+    # Tren nocturno
+    "El Tren de Medianoche",
+    "Expreso Nocturno de las Cenizas",
+    "Tren Nocturno Fantasma 1313",
+    # Estudio de televisión
+    "Estudio de Televisión Luz Roja",
+    "Canal 13: El Estudio Maldito",
+    "Estudio de TV Telón Negro",
+    # Viñedo
+    "El Viñedo de las Almas Perdidas",
+    "Viñedo Cosecha Maldita",
+    "Bodega y Viñedo Sangre de Uva",
+    # Otros
+    "Mansión Cumbres Sombrías",
+    "La Mansión del Páramo",
+    "Ópera del Último Acto",
+    "Teatro de Ópera Telón Carmesí",
+    "El Faro del Fin del Mundo",
+    "Faro Isla Calavera",
+    "Casino Corona Escarlata",
+    "Casino Dorado de Cenizas",
+    "La Biblioteca de los Silencios",
+    "Biblioteca Tinta Negra",
 ]
 
 
@@ -89,13 +120,31 @@ def _story_generation_once(
                     "solución, pero hazlo difícil: las pistas deben ser ambiguas y "
                     "admitir más de una interpretación; la mayoría debe apuntar a "
                     "dos o más personajes en points_to, y al menos una debe ser una "
-                    "pista falsa que apunte a un inocente. Como máximo una pista "
-                    "puede apuntar únicamente al culpable. La pista inicial debe "
-                    "ser vaga: un detalle de la escena que oriente sin resolver "
-                    "nada. Cada inocente tiene un secreto comprometedor, ajeno al "
+                    "pista falsa que apunte a un inocente. Ninguna pista "
+                    "debe apuntar únicamente al culpable: si lo incluyes en "
+                    "points_to, incluye también al menos a otro personaje. La pista inicial debe "
+                    "ser ambigua pero útil: un detalle concreto de la escena (una "
+                    "hora, un objeto o un lugar) que ayude a orientarse y que "
+                    "luego sirva para deducir, sin señalar a nadie con claridad; su "
+                    "descripción nunca debe nombrar al culpable (puede nombrar a "
+                    "inocentes). Cada inocente tiene un secreto comprometedor, ajeno al "
                     "crimen, que lo haga parecer sospechoso. La coartada del "
                     "culpable debe sonar plausible y tener una sola grieta sutil "
                     "que choque con la cronología. "
+                    "El culpable NO puede ser el sospechoso más obvio: elige a "
+                    "alguien que a simple vista parezca de los menos probables, "
+                    "por ejemplo una persona amable, servicial o aparentemente "
+                    "ajena al conflicto. Las pistas más llamativas y los secretos "
+                    "más sospechosos deben señalar a inocentes, y ningún inocente "
+                    "debe quedar claramente libre. Estructura obligatoria de clues: "
+                    "escribe 6 pistas; el culpable aparece en points_to de "
+                    "exactamente 2 de ellas, siempre junto a otro personaje, y al "
+                    "menos dos inocentes distintos aparecen en 3 o más pistas cada "
+                    "uno, de modo que el culpable nunca sea el más señalado. El caso debe seguir siendo "
+                    "resoluble: al menos una pista debe incluir al culpable en "
+                    "points_to y, bien interpretada, contradecir su coartada o la "
+                    "cronología. Esa pista debe ser indirecta (un objeto, una hora "
+                    "o un detalle del lugar), nunca una acusación directa. "
                     "Devuelve solo un objeto JSON con esta forma: "
                     '{"crime":{"description":string,"location":string,"time":string},'
                     '"culprit":string,"motive":string,'
@@ -183,6 +232,20 @@ def _story_generation_once(
             "Hay demasiadas pistas (clues) que apuntan solo al culpable."
         )
 
+    # Resoluble pero no obvio: el culpable aparece en alguna pista, pero no es
+    # el personaje más señalado.
+    mentions = {name: 0 for name in names}
+    for clue in clues:
+        for name in set(clue["points_to"]):
+            mentions[name] += 1
+    if mentions[case["culprit"]] == 0:
+        raise ValueError("Ninguna pista (clues) incluye al culpable.")
+    top = max(mentions.values())
+    if mentions[case["culprit"]] == top and list(mentions.values()).count(top) == 1:
+        raise ValueError(
+            "El culpable es el personaje más señalado por las pistas (clues)."
+        )
+
     intro = case.get("intro")
     if not isinstance(intro, str) or not intro.strip():
         raise ValueError("El caso no incluye una introducción (intro).")
@@ -193,6 +256,14 @@ def _story_generation_once(
     if not isinstance(opening_clue_id, str) or opening_clue_id not in clue_ids:
         raise ValueError("opening_clue_id no corresponde a ninguna pista existente.")
     opening_clue = next(clue for clue in clues if clue["id"] == opening_clue_id)
+    if re.search(
+        rf"\b{re.escape(case['culprit'])}\b",
+        opening_clue["description"],
+        re.IGNORECASE,
+    ):
+        raise ValueError(
+            "La pista inicial (opening_clue_id) nombra al culpable en su descripción."
+        )
     opening_points_to = set(opening_clue["points_to"])
     if len(opening_points_to) < 2 and case["culprit"] in opening_points_to:
         raise ValueError(
@@ -241,159 +312,130 @@ def story_generation(
     ) from last_error
 
 
-def character_generation() -> list["Character"]:
-    """Genera cinco personajes con atributos seleccionados al azar."""
-    names = [
-        "Alex",
-        "Ariel",
-        "Cris",
-        "Dani",
-        "Emilio",
-        "Gabriela",
-        "Inés",
-        "Julián",
-        "Lucía",
-        "Marina",
-        "Nicolás",
-        "Rafael",
-        "Sofía",
-        "Valentina",
-        "Ximena",
-        "Adrián",
-        "Amalia",
-        "Beatriz",
-        "Camila",
-        "Clara",
-        "Diego",
-        "Elena",
-        "Esteban",
-        "Federico",
-        "Ingrid",
-        "Isabel",
-        "Joaquín",
-        "Leonor",
-        "Manuel",
-        "Mateo",
-        "Nora",
-        "Octavio",
-        "Patricia",
-        "Renata",
-        "Samuel",
-        "Teresa",
-        "Tomás",
-        "Violeta",
-        "Yolanda",
-        "Zoe",
-        "Bruno",
-        "Carolina",
-        "Damián",
-        "Eva",
-        "Fernando",
-        "Gloria",
-        "Hugo",
-        "Irene",
-        "Leandro",
-        "Mónica",
-        "Pablo",
-        "Raquel",
-        "Simón",
-    ]
-    ages = range(20, 61)  # Edades entre 20 y 60 años
-    genders = ["Mujer", "Hombre"]
-    occupations = [
-        "periodista",
-        "médica",
-        "abogado",
-        "chef",
-        "detective",
-        "artista",
-        "profesor",
-        "empresaria",
-        "relojero",
-        "músico",
-        "arquitecta",
-        "farmacéutico",
-        "jueza",
-        "ingeniero",
-        "fotógrafa",
-        "banquero",
-        "botánica",
-        "escritor",
-        "curadora de museo",
-        "joyera",
-        "piloto",
-        "veterinario",
-        "diseñadora de moda",
-        "químico",
-        "guía turístico",
-        "sommelier",
-        "dueña de una galería",
-        "electricista",
-        "traductor",
-        "directora de hotel",
-        "forense",
-        "político",
-        "repostera",
-        "restaurador de arte",
-        "presentadora de radio",
-        "coleccionista de antigüedades",
-        "notario",
-        "bailarina",
-        "consultor financiero",
-    ]
-    personalities = [
-        "reservado y observador",
-        "carismática y persuasiva",
-        "impulsivo y temperamental",
-        "metódica y analítica",
-        "nervioso y distraído",
-        "serena y diplomática",
-        "ambicioso y competitivo",
-        "curiosa y directa",
-        "encantador y diplomático",
-        "desconfiada y cautelosa",
-        "juguetón y bromista",
-        "perfeccionista y exigente",
-        "paciente y reflexiva",
-        "orgulloso y reservado",
-        "generosa y protectora",
-        "calculador y astuto",
-        "idealista y apasionada",
-        "cínico y sarcástico",
-        "insegura pero ingeniosa",
-        "serio y disciplinado",
-        "excéntrica y creativa",
-        "leal y conciliadora",
-        "vanidoso y teatral",
-        "práctica y resolutiva",
-        "melancólico y sensible",
-        "enérgica y competitiva",
-        "evasivo y misterioso",
-        "amable y servicial",
-        "terco y obstinado",
-        "observadora y perspicaz",
-        "impaciente y ambicioso",
-        "calmada y enigmática",
-    ]
+# El género sale del nombre. None = nombre que sirve para ambos (se sortea).
+_NAMES = {
+    "Alex": None, "Ariel": None, "Cris": None, "Dani": None,
+    "Emilio": "Hombre", "Gabriela": "Mujer", "Inés": "Mujer", "Julián": "Hombre",
+    "Lucía": "Mujer", "Marina": "Mujer", "Nicolás": "Hombre", "Rafael": "Hombre",
+    "Sofía": "Mujer", "Valentina": "Mujer", "Ximena": "Mujer", "Adrián": "Hombre",
+    "Amalia": "Mujer", "Beatriz": "Mujer", "Camila": "Mujer", "Clara": "Mujer",
+    "Diego": "Hombre", "Elena": "Mujer", "Esteban": "Hombre", "Federico": "Hombre",
+    "Ingrid": "Mujer", "Isabel": "Mujer", "Joaquín": "Hombre", "Leonor": "Mujer",
+    "Manuel": "Hombre", "Mateo": "Hombre", "Nora": "Mujer", "Octavio": "Hombre",
+    "Patricia": "Mujer", "Renata": "Mujer", "Samuel": "Hombre", "Teresa": "Mujer",
+    "Tomás": "Hombre", "Violeta": "Mujer", "Yolanda": "Mujer", "Zoe": "Mujer",
+    "Bruno": "Hombre", "Carolina": "Mujer", "Damián": "Hombre", "Eva": "Mujer",
+    "Fernando": "Hombre", "Gloria": "Mujer", "Hugo": "Hombre", "Irene": "Mujer",
+    "Leandro": "Hombre", "Mónica": "Mujer", "Pablo": "Hombre", "Raquel": "Mujer",
+    "Simón": "Hombre",
+}
 
-    if len(names) < 5:
+# (forma masculina, forma femenina); si son iguales, sirve para ambos.
+_OCCUPATIONS = [
+    ("periodista", "periodista"),
+    ("médico", "médica"),
+    ("abogado", "abogada"),
+    ("chef", "chef"),
+    ("detective", "detective"),
+    ("artista", "artista"),
+    ("profesor", "profesora"),
+    ("empresario", "empresaria"),
+    ("relojero", "relojera"),
+    ("músico", "música"),
+    ("arquitecto", "arquitecta"),
+    ("farmacéutico", "farmacéutica"),
+    ("juez", "jueza"),
+    ("ingeniero", "ingeniera"),
+    ("fotógrafo", "fotógrafa"),
+    ("banquero", "banquera"),
+    ("botánico", "botánica"),
+    ("escritor", "escritora"),
+    ("curador de museo", "curadora de museo"),
+    ("joyero", "joyera"),
+    ("piloto", "piloto"),
+    ("veterinario", "veterinaria"),
+    ("diseñador de moda", "diseñadora de moda"),
+    ("químico", "química"),
+    ("guía turístico", "guía turística"),
+    ("sommelier", "sommelier"),
+    ("dueño de una galería", "dueña de una galería"),
+    ("electricista", "electricista"),
+    ("traductor", "traductora"),
+    ("director de hotel", "directora de hotel"),
+    ("forense", "forense"),
+    ("político", "política"),
+    ("repostero", "repostera"),
+    ("restaurador de arte", "restauradora de arte"),
+    ("presentador de radio", "presentadora de radio"),
+    ("coleccionista de antigüedades", "coleccionista de antigüedades"),
+    ("notario", "notaria"),
+    ("bailarín", "bailarina"),
+    ("consultor financiero", "consultora financiera"),
+]
+
+_PERSONALITIES = [
+    ("reservado y observador", "reservada y observadora"),
+    ("carismático y persuasivo", "carismática y persuasiva"),
+    ("impulsivo y temperamental", "impulsiva y temperamental"),
+    ("metódico y analítico", "metódica y analítica"),
+    ("nervioso y distraído", "nerviosa y distraída"),
+    ("sereno y diplomático", "serena y diplomática"),
+    ("ambicioso y competitivo", "ambiciosa y competitiva"),
+    ("curioso y directo", "curiosa y directa"),
+    ("encantador y diplomático", "encantadora y diplomática"),
+    ("desconfiado y cauteloso", "desconfiada y cautelosa"),
+    ("juguetón y bromista", "juguetona y bromista"),
+    ("perfeccionista y exigente", "perfeccionista y exigente"),
+    ("paciente y reflexivo", "paciente y reflexiva"),
+    ("orgulloso y reservado", "orgullosa y reservada"),
+    ("generoso y protector", "generosa y protectora"),
+    ("calculador y astuto", "calculadora y astuta"),
+    ("idealista y apasionado", "idealista y apasionada"),
+    ("cínico y sarcástico", "cínica y sarcástica"),
+    ("inseguro pero ingenioso", "insegura pero ingeniosa"),
+    ("serio y disciplinado", "seria y disciplinada"),
+    ("excéntrico y creativo", "excéntrica y creativa"),
+    ("leal y conciliador", "leal y conciliadora"),
+    ("vanidoso y teatral", "vanidosa y teatral"),
+    ("práctico y resolutivo", "práctica y resolutiva"),
+    ("melancólico y sensible", "melancólica y sensible"),
+    ("enérgico y competitivo", "enérgica y competitiva"),
+    ("evasivo y misterioso", "evasiva y misteriosa"),
+    ("amable y servicial", "amable y servicial"),
+    ("terco y obstinado", "terca y obstinada"),
+    ("observador y perspicaz", "observadora y perspicaz"),
+    ("impaciente y ambicioso", "impaciente y ambiciosa"),
+    ("calmado y enigmático", "calmada y enigmática"),
+]
+
+
+def character_generation() -> list["Character"]:
+    """Genera cinco personajes con atributos al azar, concordando en género.
+
+    El género sale del nombre y la ocupación y la personalidad se escriben en
+    femenino o masculino según corresponda.
+    """
+    ages = range(20, 61)  # Edades entre 20 y 60 años
+
+    if len(_NAMES) < 5:
         raise ValueError("Se necesitan al menos cinco nombres disponibles.")
 
     characters = []
-    for _ in range(5):
-        name = random.choice(names)
-        names.remove(name)
+    for name in random.sample(list(_NAMES), 5):
+        gender = _NAMES[name] or random.choice(["Mujer", "Hombre"])
+        form = 1 if gender == "Mujer" else 0
         characters.append(
             Character(
                 name=name,
                 age=random.choice(ages),
-                gender=random.choice(genders),
-                occupation=random.choice(occupations),
-                personality=random.choice(personalities),
+                gender=gender,
+                occupation=random.choice(_OCCUPATIONS)[form],
+                personality=random.choice(_PERSONALITIES)[form],
             )
         )
 
     return characters
+
 
 def ask_question(
     case: dict[str, Any],
@@ -402,8 +444,12 @@ def ask_question(
     client: Any,
     pressure_probability: float = 0.15,
     model: str = "global.amazon.nova-2-lite-v1:0",
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Entrevista a un personaje y devuelve la respuesta y el estado actualizado.
+
+    history son las preguntas y respuestas anteriores de este personaje
+    ({"question", "answer"}); sirve para que recuerde lo que ya dijo.
 
     La presión es un entero entre 0 (calma) y 5 (máxima).
     pressure_probability es una probabilidad entre 0.15 y 1.0.
@@ -498,6 +544,12 @@ def ask_question(
             "clues": relevant_clues,
             "timeline": relevant_timeline,
         },
+        # Lo que este personaje ya dijo al detective en esta partida.
+        "previous_conversation": [
+            {"question": str(turn.get("question", "")), "answer": str(turn.get("answer", ""))}
+            for turn in (history or [])
+            if isinstance(turn, dict)
+        ],
         # Lo que el jugador vio al empezar y todos los personajes conocen.
         "shared_context": {
             "setting": case.get("setting"),
@@ -528,6 +580,15 @@ def ask_question(
                     "mantiene su coartada coherente, no se contradice de forma "
                     "evidente y nunca confiesa. Responde con pocas frases y no "
                     "ofrezcas información que no te pidan. "
+                    "Tienes memoria: previous_conversation es todo lo que ya le "
+                    "dijiste al detective, en orden. Recuérdalo, mantén la misma "
+                    "versión de los hechos y no te contradigas con tus respuestas "
+                    "anteriores. Si el detective se refiere a algo que dijiste "
+                    "(\"lo que dijiste antes\", \"y eso?\"), responde con coherencia "
+                    "a ello; si repite una pregunta, responde igual que antes, "
+                    "quizá con otras palabras. Un inocente no inventa datos nuevos "
+                    "que choquen con lo dicho; el culpable puede esquivar, pero no "
+                    "cambia su versión de forma evidente. "
                     "Todos los personajes conocen el escenario, la introducción y la "
                     "pista inicial de shared_context: tus respuestas deben ser "
                     "coherentes con ellos y no contradecirlos. "
