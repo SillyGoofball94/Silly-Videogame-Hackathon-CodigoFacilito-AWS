@@ -135,7 +135,7 @@ class Game:
                 "game_status": self.status,
             }
 
-        transition = self._finish_round(false_accusation_last_round=True)
+        transition = self._finish_round(false_accusation_last_round=True, departing_character=accused)
         return {"correct": False, **transition}
 
     def end_round(self) -> dict[str, Any]:
@@ -146,16 +146,20 @@ class Game:
     def _finish_round(
         self,
         false_accusation_last_round: bool,
+        departing_character: Character | None = None
     ) -> dict[str, Any]:
-        departing = random.choice(self.remaining_characters)
-        self.remaining_characters.remove(departing)
-        self._pressure_probabilities.pop(departing.name)
 
-        if departing.name == self._culprit_name:
+        if  departing_character == None:
+            departing_character = random.choice(self.remaining_characters)
+
+        self.remaining_characters.remove(departing_character)
+        self._pressure_probabilities.pop(departing_character.name)
+
+        if departing_character.name == self._culprit_name:
             self.status = "lost"
             return {
                 "round_ended": True,
-                "departed_character": departing.name,
+                "departed_character": departing_character.name,
                 "game_status": self.status,
                 "reason": "culprit_escaped",
             }
@@ -164,7 +168,7 @@ class Game:
             self.status = "lost"
             return {
                 "round_ended": True,
-                "departed_character": departing.name,
+                "departed_character": departing_character.name,
                 "game_status": self.status,
                 "reason": "round_limit_reached",
             }
@@ -178,7 +182,7 @@ class Game:
         )
         return {
             "round_ended": True,
-            "departed_character": departing.name,
+            "departed_character": departing_character.name,
             "game_status": self.status,
             "current_round": self.current_round,
         }
