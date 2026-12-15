@@ -188,6 +188,9 @@ def _story_generation_once(
                     "points_to y, bien interpretada, contradecir su coartada o la "
                     "cronología. Esa pista debe ser indirecta (un objeto, una hora "
                     "o un detalle del lugar), nunca una acusación directa. "
+                    "Sé conciso: cada descripción, evento, coartada, secreto y pista "
+                    "en una sola frase corta; timeline de 4 a 6 eventos; known_facts "
+                    "de 2 a 3 por personaje. "
                     "Devuelve solo un objeto JSON con esta forma: "
                     '{"crime":{"description":string,"location":string,"time":string},'
                     '"culprit":string,"motive":string,'
@@ -293,11 +296,24 @@ def _story_generation_once(
         raise ValueError(_message(language, "Ninguna pista (clues) incluye al culpable.", "No clue includes the culprit."))
     top = max(mentions.values())
     if mentions[case["culprit"]] == top and list(mentions.values()).count(top) == 1:
-        raise ValueError(_message(
-            language,
-            "El culpable es el personaje más señalado por las pistas (clues).",
-            "The culprit is the character most frequently implicated by the clues.",
-        ))
+        # El modelo suele dejar al culpable como el más señalado. En vez de tirar
+        # el caso y pedirlo otra vez (~8 s), lo reparamos: sumamos al inocente más
+        # señalado a las pistas del culpable (y luego a las demás) hasta superarlo.
+        culprit = case["culprit"]
+        decoy = max((n for n in names if n != culprit), key=lambda n: mentions[n])
+        by_culprit_first = sorted(clues, key=lambda clue: culprit not in clue["points_to"])
+        for clue in by_culprit_first:
+            if mentions[decoy] > mentions[culprit]:
+                break
+            if decoy not in clue["points_to"]:
+                clue["points_to"].append(decoy)
+                mentions[decoy] += 1
+        if mentions[culprit] == max(mentions.values()) and list(mentions.values()).count(mentions[culprit]) == 1:
+            raise ValueError(_message(
+                language,
+                "El culpable es el personaje más señalado por las pistas (clues).",
+                "The culprit is the character most frequently implicated by the clues.",
+            ))
 
     intro = case.get("intro")
     if not isinstance(intro, str) or not intro.strip():

@@ -25,8 +25,11 @@ const translations = {
     switchLanguage: "Cambiar idioma a inglés",
     menuMasthead: "Agencia de investigación · acceso restringido",
     fileTab: "Expediente central",
+    stampLabel: "Confidencial",
+    suspectLabel: "SOSPECHOSO #?",
+    tapeText: "ESCENA DEL CRIMEN — NO PASAR",
     menuEyebrow: "Una verdad entre cinco versiones",
-    menuTitle: "Caso secreto",
+    menuTitle: "Punto de presión",
     menuIntro: "Cada quien tiene una coartada. Interroga a los sospechosos, estudia sus contradicciones y descubre quién cometió el crimen antes de que desaparezca.",
     preparingCase: "Preparando caso…",
     newGame: "Nueva partida",
@@ -50,10 +53,11 @@ const translations = {
     departed: "SE MARCHÓ",
     noUsefulData: "SIN DATOS ÚTILES",
     ask: "Preguntar",
+    messages: "Mensajes",
     accuse: "Acusar",
     interview: "Interrogatorio",
     chooseWhoToAsk: "Elige a quién preguntar",
-    chooseCharacterHelp: "Selecciona “Preguntar” en la ficha de un personaje para iniciar la entrevista.",
+    chooseCharacterHelp: "Selecciona “Mensajes” en la ficha de un personaje para iniciar la entrevista.",
     detective: "Detective",
     interviewInProgress: "Interrogatorio en curso",
     noQuestionsYet: "Aún no has hecho preguntas a este personaje.",
@@ -100,6 +104,8 @@ const translations = {
     accusationCorrect: "La acusación fue correcta.",
     accusationFailedDeparted: "La acusación falló. {name} se ha marchado.",
     accusationIncorrect: "La acusación fue incorrecta.",
+    wrongAccusation: "{name} no era el culpable. Se ha marchado de la investigación.",
+    wrongAccusationTitle: "Acusación incorrecta",
   },
   en: {
     documentTitle: "Syntax Terror — Case File",
@@ -123,8 +129,11 @@ const translations = {
     switchLanguage: "Cambiar idioma a español",
     menuMasthead: "Investigation agency · restricted access",
     fileTab: "Central case file",
+    stampLabel: "Classified",
+    suspectLabel: "SUSPECT #?",
+    tapeText: "CRIME SCENE — DO NOT CROSS",
     menuEyebrow: "One truth among five accounts",
-    menuTitle: "Secret case",
+    menuTitle: "Pressure Point",
     menuIntro: "Everyone has an alibi. Interrogate the suspects, study their contradictions, and discover who committed the crime before they disappear.",
     preparingCase: "Preparing case…",
     newGame: "New game",
@@ -148,10 +157,11 @@ const translations = {
     departed: "LEFT",
     noUsefulData: "NO USEFUL DATA",
     ask: "Ask",
+    messages: "Messages",
     accuse: "Accuse",
     interview: "Interview",
     chooseWhoToAsk: "Choose someone to question",
-    chooseCharacterHelp: "Select “Ask” on a character’s file to start an interview.",
+    chooseCharacterHelp: "Select “Messages” on a character’s file to start an interview. You can later go back with the same button to check the conversations again.",
     detective: "Detective",
     interviewInProgress: "Interview in progress",
     noQuestionsYet: "You haven’t asked this character anything yet.",
@@ -198,6 +208,8 @@ const translations = {
     accusationCorrect: "The accusation was correct.",
     accusationFailedDeparted: "The accusation failed. {name} has left.",
     accusationIncorrect: "The accusation was incorrect.",
+    wrongAccusation: "{name} was not the culprit. {name} is out of the investigation.",
+    wrongAccusationTitle: "Wrong accusation",
   },
 };
 
@@ -215,6 +227,7 @@ let dialogue = [];
 let historyItems = [];
 let busy = false;
 let notice = "";
+let wrongAccused = ""; // nombre del último acusado equivocado; se limpia con la siguiente acción
 let errorMessage = "";
 
 function t(key, values = {}) {
@@ -373,12 +386,87 @@ function renderMasthead(note = t("mastheadDefault")) {
     </header>`;
 }
 
+
+// ---- Atmósfera noir de la portada (todo decorativo: aria-hidden y sin eventos) ----
+function evidencePhoto(cls, scene) {
+  return `<div class="ev-photo ${cls}"><svg viewBox="0 0 100 100" focusable="false">
+    <rect width="100" height="100" fill="#4b4338"/>${scene}</svg></div>`;
+}
+
+const EVIDENCE_SCENES = {
+  silhouette: `<circle cx="50" cy="38" r="17" fill="#17130f"/><path d="M14 100c2-26 17-36 36-36s34 10 36 36z" fill="#17130f"/>`,
+  key: `<circle cx="34" cy="40" r="15" fill="none" stroke="#c8b27a" stroke-width="7"/><path d="M47 49L88 82M72 70l9-9M80 77l8-8" stroke="#c8b27a" stroke-width="7" fill="none" stroke-linecap="round"/>`,
+  lens: `<circle cx="44" cy="44" r="25" fill="#6d6455" stroke="#17130f" stroke-width="8"/><path d="M63 63l25 25" stroke="#17130f" stroke-width="11" stroke-linecap="round"/>`,
+  window: `<rect x="22" y="14" width="56" height="72" fill="#1d1813"/><path d="M50 14v72M22 50h56" stroke="#4b4338" stroke-width="4"/><circle cx="64" cy="30" r="8" fill="#d8c68e"/>`,
+  prints: `<g fill="#17130f"><ellipse cx="36" cy="30" rx="8" ry="13" transform="rotate(-12 36 30)"/><ellipse cx="38" cy="58" rx="6" ry="8" transform="rotate(-12 38 58)"/><ellipse cx="64" cy="44" rx="8" ry="13" transform="rotate(10 64 44)"/><ellipse cx="62" cy="72" rx="6" ry="8" transform="rotate(10 62 72)"/></g>`,
+};
+
+function renderNoirBackdrop() {
+  // Los pines del tablero están en % del viewport; el hilo (svg) usa las mismas coordenadas.
+  return `
+    <div class="noir-backdrop" aria-hidden="true">
+      <div class="noir-lamp"></div>
+      <div class="noir-vignette"></div>
+      <div class="noir-board">
+        <svg class="ev-thread" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+          <path d="M8.5 24 Q30 34 91.5 20" /><path d="M10 58 Q40 70 90 52" />
+          <path d="M8.5 24 L10 58" /><path d="M91.5 20 L90 52" /><path d="M90 52 L91.5 77" />
+          <path d="M10 58 Q50 50 91.5 77" />
+        </svg>
+        ${evidencePhoto("ev-l1", EVIDENCE_SCENES.silhouette)}
+        ${evidencePhoto("ev-l2", EVIDENCE_SCENES.key)}
+        ${evidencePhoto("ev-r1", EVIDENCE_SCENES.lens)}
+        ${evidencePhoto("ev-r2", EVIDENCE_SCENES.window)}
+        ${evidencePhoto("ev-r3", EVIDENCE_SCENES.prints)}
+      </div>
+    </div>`;
+}
+
+function renderPaperMarks() {
+  return `
+    <div class="paper-marks" aria-hidden="true">
+      <svg class="mark-print" viewBox="0 0 100 120" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M22 70c0-22 12-38 28-38s28 16 28 38"/><path d="M30 78c-1-18 7-32 20-32s21 14 20 32"/>
+        <path d="M38 88c-2-14 3-26 12-26s14 12 12 26"/><path d="M46 98c-2-10 0-18 4-18s6 8 4 18"/>
+        <path d="M14 76c-1-30 14-52 36-52s37 22 36 52"/><path d="M26 100c-6-8-8-16-8-24"/><path d="M74 100c6-8 8-16 8-24"/></g></svg>
+      <svg class="mark-ring" viewBox="0 0 120 120" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round">
+        <circle cx="60" cy="60" r="44" stroke-width="5"/><path d="M20 66a40 40 0 0 0 78 8" stroke-width="2.5"/>
+        <circle cx="60" cy="60" r="38" stroke-width="1.5" stroke-dasharray="6 9"/></g></svg>
+    </div>`;
+}
+
+function renderSuspectPolaroid() {
+  return `
+    <div class="suspect-polaroid" aria-hidden="true">
+      <svg class="sp-clip" viewBox="0 0 30 60" focusable="false"><path d="M9 52V14a8 8 0 0 1 16 0v36a5 5 0 0 1-10 0V20" fill="none" stroke="#9a9a94" stroke-width="3" stroke-linecap="round"/><path d="M9 52V14a8 8 0 0 1 16 0" fill="none" stroke="#d6d6cf" stroke-width="1" stroke-linecap="round"/></svg>
+      <div class="sp-photo"><svg viewBox="0 0 100 100" focusable="false">
+        <rect width="100" height="100" fill="#3c3935"/>
+        <circle cx="50" cy="40" r="19" fill="#0e0d0b"/><path d="M12 100c2-28 18-40 38-40s36 12 38 40z" fill="#0e0d0b"/>
+        <text x="50" y="52" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="40" fill="#b8a47a">?</text></svg></div>
+      <span class="sp-caption">${t("suspectLabel")}</span>
+    </div>`;
+}
+
+function renderCrimeTape(extraClass = "") {
+  const label = escapeHtml(t("tapeText"));
+  const run = Array.from({ length: 7 }, () => `<span>${label}</span>`).join("");
+  return `<div class="crime-tape ${extraClass}" aria-hidden="true"><div class="crime-tape-run">${run}</div></div>`;
+}
+
+let stampPlayed = false; // el sello cae una sola vez al cargar, no en cada re-render
+
 function renderHome() {
   screen = "menu";
+  const stampClass = stampPlayed ? "" : " case-stamp-in";
+  stampPlayed = true;
   app.innerHTML = `
+    ${renderNoirBackdrop()}
     ${renderMasthead(t("menuMasthead"))}
     <section class="paper-panel menu-panel">
+      ${renderPaperMarks()}
       <span class="file-tab">${t("fileTab")}</span>
+      <span class="case-stamp${stampClass}" aria-hidden="true">${t("stampLabel")}</span>
+      ${renderSuspectPolaroid()}
       <p class="eyebrow">${t("menuEyebrow")}</p>
       <h1 class="display-title">${t("menuTitle")}</h1>
       <p class="intro-copy">${t("menuIntro")}</p>
@@ -393,10 +481,12 @@ function renderHome() {
           ${t("previousGames")}
         </button>
       </div>
-      <p class="eyebrow" style="margin-top: 30px; margin-bottom: 0;">
+      <p class="eyebrow menu-rules" style="margin-top: 30px; margin-bottom: 0;">
         ${t("gameRules")}
       </p>
-    </section>`;
+    </section>
+    ${renderCrimeTape()}
+    <div class="noir-grain" aria-hidden="true"></div>`;
 }
 
 async function createGame() {
@@ -495,7 +585,7 @@ function renderHistory() {
       </div>
       ${errorMessage ? `<p class="error-notice" role="alert">${escapeHtml(errorMessage)}</p>` : ""}
       ${busy && historyItems.length === 0
-        ? `<p class="loading">${t("loadingHistory")}</p>`
+        ? `<div class="loading" role="status"><img class="loading-lupa" src="./lupa.png?v=2" alt="" aria-hidden="true" /><span>${t("loadingHistory")}</span></div>`
         : ""}
       ${!busy && historyItems.length === 0
         ? `<p class="empty-state">${t("emptyHistory")}</p>`
@@ -565,7 +655,7 @@ function renderSuspectCard(character) {
       <div class="card-actions">
         <button class="button button-small button-light" data-action="select-character"
           data-character="${escapeHtml(character.name)}" ${askDisabled ? "disabled" : ""}>
-          ${t("ask")}
+          ${t("messages")}
         </button>
         <button class="button button-small button-danger" data-action="accuse"
           data-character="${escapeHtml(character.name)}" ${accuseDisabled ? "disabled" : ""}>
@@ -645,7 +735,6 @@ function renderGame() {
       <div class="topbar-left">
         <div>
           <p class="brand">Syntax Terror</p>
-          <p class="brand-subtitle">${t("caseFile")} #${escapeHtml(state.case_number)} · ${escapeHtml(state.setting)}</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -685,6 +774,9 @@ function renderGame() {
           ? `<div class="fact-box fact-box-wide fact-box-clue"><span class="fact-label">${t("openingClue")}</span><span class="fact-value">${escapeHtml(state.opening_clue)}</span></div>`
           : ""}
       </div>
+      ${wrongAccused
+        ? `<div class="verdict-banner" role="alert"><span class="verdict-title">${t("wrongAccusationTitle")}</span><span>${escapeHtml(t("wrongAccusation", { name: wrongAccused }))}</span></div>`
+        : ""}
       <div class="section-heading">
         <h2>${t("suspects")}</h2>
         <span class="section-note">${t("pressureCanSilence")}</span>
@@ -828,13 +920,15 @@ async function accuse(name) {
       body: { character: name },
     });
     gameState = response.state;
-    notice = response.result?.correct
-      ? t("accusationCorrect")
-      : response.result?.departed_character
-        ? t("accusationFailedDeparted", { name: response.result.departed_character })
-        : t("accusationIncorrect");
+    if (response.result?.correct) {
+      notice = t("accusationCorrect");
+    } else {
+      notice = "";
+      wrongAccused = name;
+    }
     busy = false;
     render();
+    document.querySelector(".verdict-banner")?.scrollIntoView({ block: "center", behavior: "smooth" });
   } catch (error) {
     busy = false;
     errorMessage = error.message;
@@ -847,6 +941,7 @@ app.addEventListener("click", async (event) => {
   if (!button || button.disabled) return;
 
   const action = button.dataset.action;
+  if (action !== "toggle-language" && action !== "accuse") wrongAccused = "";
   if (action === "toggle-language") {
     toggleLanguage();
   } else if (action === "new-game") {
@@ -874,6 +969,7 @@ app.addEventListener("click", async (event) => {
 app.addEventListener("submit", async (event) => {
   if (event.target.id !== "question-form") return;
   event.preventDefault();
+  wrongAccused = "";
   await submitQuestion(event.target);
 });
 

@@ -8,6 +8,7 @@
   --muted: #82765f;
   --red: #9e3026;
   --red-dark: #70251e;
+  --stamp-red: #A3241B;
   --green: #2f674b;
   --line: rgba(54, 43, 29, 0.3);
   --shadow: 7px 8px 0 rgba(0, 0, 0, 0.32);
@@ -132,6 +133,107 @@ textarea:focus-visible {
   text-transform: uppercase;
 }
 
+/* Sello rojo decorativo de la portada: estampado a mano, tinta algo gastada. */
+.case-stamp {
+  --stamp-rot: 12deg;
+  position: absolute;
+  top: 40px;
+  right: 30px;
+  padding: 5px 18px;
+  border: 6px solid var(--stamp-red);
+  background: transparent;
+  color: var(--stamp-red);
+  font-family: "Courier New", Courier, monospace; /* la misma máquina de escribir de "Expediente central" */
+  font-size: 1.75rem; /* 1.6x el tamaño anterior (17.6px) */
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.95;
+  transform: rotate(var(--stamp-rot));
+  pointer-events: none;
+  user-select: none;
+  /* Tinta irregular: máscara con ruido generado en línea (sin imágenes externas). Desgaste ~15 %. */
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  -webkit-mask-size: 160px 160px;
+  mask-size: 160px 160px;
+}
+
+/* Doble borde, como los sellos de goma: línea interior fina a 4px del borde exterior. */
+.case-stamp::before {
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--stamp-red);
+  content: "";
+}
+
+/* Al cargar: aparece más grande y "cae" a su tamaño en 300 ms. */
+.case-stamp-in {
+  animation: stamp-drop 300ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+
+@keyframes stamp-drop {
+  from {
+    opacity: 0;
+    transform: rotate(var(--stamp-rot)) scale(1.7);
+  }
+  to {
+    opacity: 0.95;
+    transform: rotate(var(--stamp-rot)) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-stamp-in {
+    animation: none;
+  }
+}
+
+/* Pantallas angostas: más chico y a caballo sobre el borde superior del papel,
+   para no encimarse con el texto ni con la pestaña "Expediente central". */
+@media (max-width: 700px) {
+  .case-stamp {
+    top: -7px;
+    right: 8px;
+    padding: 5px 10px;
+    border-width: 4px;
+    font-size: 0.95rem;
+  }
+
+  .case-stamp::before {
+    inset: 3px;
+    border-width: 1.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .case-stamp {
+    top: -11px;
+    right: 6px;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .case-stamp {
+    padding: 3px 7px;
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .case-stamp {
+    right: 5px;
+    padding: 3px 6px;
+    border-width: 3px;
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+  }
+}
+
 .eyebrow {
   margin: 0 0 12px;
   color: #746748;
@@ -228,6 +330,13 @@ textarea:focus-visible {
 .button-primary {
   border-color: var(--ink);
   background: var(--ink);
+  color: var(--paper-light);
+}
+
+/* Botón "Nueva partida" de la portada: rojo del sello. */
+.menu-actions .button-primary {
+  border-color: var(--stamp-red);
+  background: var(--stamp-red);
   color: var(--paper-light);
 }
 
@@ -667,6 +776,27 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 
+.verdict-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 2px solid var(--stamp-red);
+  background: rgba(163, 36, 27, 0.1);
+  color: #732b23;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.verdict-title {
+  color: var(--stamp-red);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .error-notice {
   border-color: var(--red);
   color: #732b23;
@@ -783,6 +913,22 @@ textarea:focus-visible {
   font-size: 0.75rem;
 }
 
+/* En el historial la lupa va a la izquierda del texto, dentro del papel. */
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 38px;
+  padding: 30px 0 30px 26px;
+}
+
+.loading .loading-lupa {
+  position: static;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin: 0;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -866,5 +1012,274 @@ textarea:focus-visible {
   .history-item {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* ===== Atmósfera noir de la portada (decorativa) ===== */
+
+/* z-index negativo: queda sobre el fondo oscuro de la página pero detrás de todo el contenido. */
+.noir-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.noir-lamp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 52% 46% at 50% 36%,
+    rgba(255, 184, 92, 0.22),
+    rgba(255, 150, 60, 0.08) 46%,
+    transparent 74%
+  );
+}
+
+.noir-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+/* Grano de película: ruido SVG, opacidad baja, parpadeo lento por saltos. */
+.noir-grain {
+  position: fixed;
+  inset: -120px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  animation: grain-shift 9s steps(9) infinite;
+}
+
+@keyframes grain-shift {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-46px, 28px); }
+  40% { transform: translate(38px, -52px); }
+  60% { transform: translate(-30px, -40px); }
+  80% { transform: translate(52px, 36px); }
+  100% { transform: translate(0, 0); }
+}
+
+/* Tablero de evidencia: los pines usan % del viewport y el hilo el mismo sistema. */
+.noir-board {
+  position: absolute;
+  inset: 0;
+}
+
+.ev-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ev-thread path {
+  fill: none;
+  stroke: var(--stamp-red);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.ev-photo {
+  --w: clamp(84px, 9vw, 140px); /* el padding en % se mediría contra el viewport, no contra la foto */
+  position: absolute;
+  width: var(--w);
+  height: calc(var(--w) * 1.2);
+  padding: calc(var(--w) * 0.06) calc(var(--w) * 0.06) calc(var(--w) * 0.2);
+  background: #c9bd9a;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+  filter: blur(1.6px) brightness(0.6) sepia(0.35);
+  transform: translate(-50%, 0) rotate(var(--r, 0deg));
+}
+
+.ev-photo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ev-photo::before {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0584a, #8a1f17);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.ev-l1 { left: 8.5%; top: 24%; --r: -7deg; }
+.ev-l2 { left: 10%; top: 58%; --r: 5deg; }
+.ev-r1 { left: 91.5%; top: 20%; --r: 6deg; }
+.ev-r2 { left: 90%; top: 52%; --r: -5deg; }
+.ev-r3 { left: 91.5%; top: 77%; --r: 8deg; }
+
+/* Marcas sobre el papel (huella y mancha de café). */
+.paper-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #6b4a22;
+  pointer-events: none;
+}
+
+.mark-print {
+  position: absolute;
+  top: 52%;
+  right: 34px;
+  width: 92px;
+  opacity: 0.08;
+  transform: rotate(-18deg);
+}
+
+.mark-ring {
+  position: absolute;
+  right: -44px;
+  bottom: -44px;
+  width: 150px;
+  opacity: 0.09;
+}
+
+/* Polaroid del sospechoso, a la derecha del título y debajo del sello. */
+.suspect-polaroid {
+  position: absolute;
+  top: 150px;
+  right: 56px;
+  z-index: 2;
+  width: 138px;
+  padding: 8px 8px 0;
+  background: #f1ebd9;
+  box-shadow: 2px 5px 12px rgba(0, 0, 0, 0.4);
+  transform: rotate(-6deg);
+  transition: transform 0.22s ease;
+}
+
+.suspect-polaroid:hover {
+  transform: rotate(-3deg) translateY(-4px);
+}
+
+.sp-photo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sp-clip {
+  position: absolute;
+  top: -24px;
+  left: 16px;
+  width: 20px;
+  height: 46px;
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.4));
+}
+
+.sp-caption {
+  display: block;
+  padding: 4px 0 7px;
+  color: #2a2620;
+  font-family: "Caveat", "Comic Sans MS", cursive;
+  font-size: 1.2rem;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Cinta amarilla: cruza la esquina inferior izquierda, sobre el fondo y fuera del folder. */
+.crime-tape {
+  --tape-s: clamp(140px, 11vw, 200px);
+  position: fixed;
+  bottom: calc(var(--tape-s) / 2);
+  left: calc(var(--tape-s) / 2);
+  z-index: 2;
+  width: 640px;
+  height: 30px;
+  overflow: hidden;
+  background: #d9b92e;
+  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.5);
+  color: #1b1710;
+  pointer-events: none;
+  transform: translate(-50%, 50%) rotate(45deg);
+}
+
+.crime-tape-run {
+  display: flex;
+  justify-content: center; /* 7 repeticiones: la frase del centro queda a la vista */
+  width: 100%;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 30px;
+  white-space: nowrap;
+}
+
+.crime-tape-run span {
+  flex: none;
+  padding: 0 18px;
+}
+
+.menu-rules {
+  text-wrap: balance;
+}
+
+/* Deja libre el hueco de la polaroid: el título nunca llega hasta ella. */
+.menu-panel .display-title {
+  max-width: 450px;
+}
+
+/* Menos de 1100px: sin tablero; la cinta pasa a una franja bajo el folder. */
+@media (max-width: 1099px) {
+  .noir-board {
+    display: none;
+  }
+
+  .crime-tape {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: calc(100% - 12px);
+    height: 24px;
+    margin: 34px auto 0;
+    transform: rotate(-1.2deg);
+  }
+
+  .crime-tape-run {
+    font-size: 0.64rem;
+    line-height: 24px;
+  }
+}
+
+@media (max-width: 860px) {
+  .suspect-polaroid {
+    top: 138px;
+    right: 26px;
+    width: 112px;
+  }
+
+  .sp-caption {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .suspect-polaroid {
+    display: none; /* el folder ya es angosto: no queda hueco junto al título */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noir-grain {
+    animation: none;
+  }
+
+  .suspect-polaroid {
+    transition: none;
   }
 }
