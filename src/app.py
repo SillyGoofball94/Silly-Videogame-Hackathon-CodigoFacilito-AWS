@@ -118,6 +118,7 @@ def save_game(game_id: str, game: Game) -> None:
         "accusation_used": game.accusation_used,
         "questions_used": game.questions_used,
         "conversations": game.conversations,
+        "claims": game.claims,
         "pressure_probabilities": game._pressure_probabilities,
     }
     s3.put_object(
@@ -157,6 +158,7 @@ def load_game(game_id: str) -> Game | None:
     game.accusation_used = data["accusation_used"]
     game.questions_used = data.get("questions_used", 0)  # partidas viejas: 0
     game.conversations = data.get("conversations", {})  # partidas viejas: sin memoria
+    game.claims = data.get("claims", {})  # partidas viejas: sin libreta
     game._pressure_probabilities = data["pressure_probabilities"]
     return game
 

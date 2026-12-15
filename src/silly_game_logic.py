@@ -68,8 +68,12 @@ class Game:
         self.status = "in_progress"
         self.accusation_used = False
         self.questions_used = 0
-        # Lo que cada personaje ya contestó: {nombre: [{"question", "answer"}]}
-        self.conversations: dict[str, list[dict[str, str]]] = {}
+        # Lo que cada personaje ya contestó, con ronda y presión:
+        # {nombre: [{"question", "answer", "round", "pressure"}]}
+        self.conversations: dict[str, list[dict[str, Any]]] = {}
+        # Libreta de compromisos por personaje: lo que ya afirmó y debe sostener.
+        # Es interna: nunca se manda al navegador.
+        self.claims: dict[str, list[str]] = {}
         self._pressure_probabilities = {
             character.name: 0.15 for character in self.characters
         }
@@ -97,14 +101,26 @@ class Game:
             pressure_probability=self._pressure_probabilities[character.name],
             model=self._model,
             history=self.conversations.get(character.name, []),
+            claims=self.claims.get(character.name, []),
             language=self.language,
         )
         self._pressure_probabilities[character.name] = result["pressure_probability"]
         # Solo cuenta si la pregunta se respondió (un error no gasta pregunta).
         self.questions_used += 1
         self.conversations.setdefault(character.name, []).append(
-            {"question": question.strip(), "answer": result["answer"]}
+            {
+                "question": question.strip(),
+                "answer": result["answer"],
+                "round": self.current_round,
+                "pressure": result["new_pressure"],
+            }
         )
+        notebook = self.claims.setdefault(character.name, [])
+        known = {claim.casefold() for claim in notebook}
+        for claim in result.get("new_claims", []):
+            if claim.casefold() not in known:
+                notebook.append(claim)
+                known.add(claim.casefold())
         return result
 
     def accuse(self, character_name: str) -> dict[str, Any]:
@@ -240,7 +256,8 @@ def main():
                 character_name = input("Nombre del personaje a entrevistar: ").strip()
                 question = input("Pregunta: ").strip()
                 result = game.interview(character_name, question)
-                print(result)
+                # La libreta de compromisos es interna: no se muestra al jugador.
+                print({k: v for k, v in result.items() if k != "new_claims"})
             elif action == "a":
                 character_name = input("Nombre del personaje a acusar: ").strip()
                 result = game.accuse(character_name)

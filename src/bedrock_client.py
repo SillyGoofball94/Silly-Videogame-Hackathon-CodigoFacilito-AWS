@@ -27,7 +27,15 @@ class _Completions:
     def __init__(self, runtime):
         self._runtime = runtime
 
-    def create(self, model, messages, response_format=None, max_tokens=4096, **_):
+    def create(
+        self,
+        model,
+        messages,
+        response_format=None,
+        max_tokens=4096,
+        temperature=None,
+        **_,
+    ):
         system = [
             {"text": m["content"]} for m in messages if m["role"] == "system"
         ]
@@ -41,6 +49,9 @@ class _Completions:
             "messages": chat,
             "inferenceConfig": {"maxTokens": max_tokens},
         }
+        if temperature is not None:
+            # Baja = respuestas más estables y coherentes entre preguntas.
+            kwargs["inferenceConfig"]["temperature"] = temperature
         if system:
             kwargs["system"] = system
 

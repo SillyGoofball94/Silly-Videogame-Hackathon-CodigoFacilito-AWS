@@ -140,9 +140,9 @@ textarea:focus-visible {
   top: 40px;
   right: 30px;
   padding: 5px 18px;
-  border: 6px solid var(--stamp-red);
+  border: 6px solid var(--stamp-ink, var(--stamp-red));
   background: transparent;
-  color: var(--stamp-red);
+  color: var(--stamp-ink, var(--stamp-red));
   font-family: "Courier New", Courier, monospace; /* la misma máquina de escribir de "Expediente central" */
   font-size: 1.75rem; /* 1.6x el tamaño anterior (17.6px) */
   font-weight: 700;
@@ -165,7 +165,7 @@ textarea:focus-visible {
 .case-stamp::before {
   position: absolute;
   inset: 4px;
-  border: 2px solid var(--stamp-red);
+  border: 2px solid var(--stamp-ink, var(--stamp-red));
   content: "";
 }
 
@@ -334,7 +334,8 @@ textarea:focus-visible {
 }
 
 /* Botón "Nueva partida" de la portada: rojo del sello. */
-.menu-actions .button-primary {
+.menu-actions .button-primary,
+.button-red {
   border-color: var(--stamp-red);
   background: var(--stamp-red);
   color: var(--paper-light);
@@ -824,41 +825,6 @@ textarea:focus-visible {
   gap: 10px;
 }
 
-.history-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  background: rgba(255, 249, 229, 0.52);
-}
-
-.history-item h3 {
-  margin: 0 0 5px;
-  font-size: 0.86rem;
-}
-
-.history-item p {
-  margin: 0;
-  color: #706449;
-  font-size: 0.67rem;
-}
-
-.status-label {
-  display: inline-block;
-  margin-top: 8px;
-  color: var(--green);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.status-label.lost {
-  color: var(--red);
-}
-
 .final-panel {
   width: min(850px, 100%);
 }
@@ -1008,11 +974,6 @@ textarea:focus-visible {
   .suspect-grid {
     grid-template-columns: 1fr;
   }
-
-  .history-item {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 
 /* ===== Atmósfera noir de la portada (decorativa) ===== */
@@ -1114,6 +1075,37 @@ textarea:focus-visible {
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
   content: "";
   transform: translateX(-50%);
+}
+
+/* Tablero del historial (papel de 960px: las fotos quedan más hacia las orillas). */
+.ev-h1 { left: 7%; top: 22%; --r: -6deg; }
+.ev-h2 { left: 11%; top: 44%; --r: 5deg; }
+.ev-h3 { left: 9%; top: 62%; --r: -4deg; }
+.ev-h4 { left: 93%; top: 18%; --r: 7deg; }
+.ev-h5 { left: 89%; top: 44%; --r: -6deg; }
+.ev-h6 { left: 92%; top: 66%; --r: 4deg; }
+
+/* Con tan poca altura el tablero entero se encimaría con el header. */
+@media (max-height: 560px) {
+  .noir-board {
+    display: none;
+  }
+}
+
+/* En pantallas muy bajas la foto de arriba a la derecha tocaría el header. */
+@media (max-height: 680px) {
+  .ev-h4,
+  .ev-thread .th-h4 {
+    display: none;
+  }
+}
+
+/* En pantallas bajas la foto de abajo a la izquierda chocaría con la cinta de la esquina. */
+@media (max-height: 780px) {
+  .ev-h3,
+  .ev-thread .th-h3 {
+    display: none;
+  }
 }
 
 .ev-l1 { left: 8.5%; top: 24%; --r: -7deg; }
@@ -1282,4 +1274,769 @@ textarea:focus-visible {
   .suspect-polaroid {
     transition: none;
   }
+}
+
+/* ===== Historial: expedientes, rango y filtros ===== */
+
+/* Con el folder ancho del historial la cinta de la esquina pisaría el papel: franja desde 1299px. */
+@media (max-width: 1299px) {
+  .crime-tape-wide {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: calc(100% - 12px);
+    height: 24px;
+    margin: 34px auto 0;
+    transform: rotate(-1.2deg);
+  }
+
+  .crime-tape-wide .crime-tape-run {
+    font-size: 0.64rem;
+    line-height: 24px;
+  }
+}
+
+/* Pestaña "Volver a la oficina": misma pestaña de folder que "Expediente central", pero botón. */
+.file-tab-button {
+  border: 0;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.file-tab-button:hover {
+  background: #fff8e0;
+  color: var(--ink);
+}
+
+.file-tab-button:focus-visible,
+.archive-tab:focus-visible,
+.case-card:focus-visible {
+  outline: 3px solid var(--stamp-red);
+  outline-offset: 2px;
+}
+
+.history-heading {
+  align-items: flex-end;
+  margin-top: 14px;
+}
+
+/* Credencial de rango. */
+.rank-badge {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  width: 290px;
+  padding: 16px 18px 14px;
+  border: 2px double #b8a47a;
+  background: #1c1915;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.28);
+  color: var(--paper-light);
+}
+
+.rank-badge::before {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 34px;
+  height: 6px;
+  border-radius: 3px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.rank-star {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: #b8a47a;
+}
+
+.rank-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rank-label {
+  color: #b8a47a;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.rank-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.rank-count {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+}
+
+.rank-bar {
+  display: block;
+  height: 6px;
+  margin-top: 5px;
+  background: rgba(243, 232, 201, 0.18);
+}
+
+.rank-bar-fill {
+  display: block;
+  height: 100%;
+  background: #d9b92e;
+}
+
+.rank-next {
+  color: #cdbd91;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+}
+
+/* Filtros: pestañas de archivero; la activa va al frente, unida al papel de abajo. */
+.archive-tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 10px;
+}
+
+.archive-tab {
+  margin-bottom: -1px;
+  padding: 8px 16px 7px;
+  border: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-dark);
+  color: #6b5f45;
+  cursor: pointer;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transform: translateY(2px);
+  transition: background 120ms ease;
+}
+
+.archive-tab:hover {
+  background: #dccb9b;
+}
+
+.archive-tab[aria-pressed="true"] {
+  padding-bottom: 10px;
+  border-bottom-color: #f4e9c8;
+  background: #f4e9c8;
+  color: var(--ink);
+  transform: none;
+}
+
+.archive-body {
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: #f4e9c8;
+}
+
+.case-list {
+  display: grid;
+  gap: 14px;
+}
+
+.empty-filter {
+  margin: 8px 0;
+  padding: 18px 4px;
+  text-align: center;
+}
+
+/* Tarjeta de expediente. */
+.case-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 150px;
+  grid-template-columns: 112px minmax(0, 1fr) 270px;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 240, 0.7);
+  box-shadow: 2px 3px 0 rgba(54, 43, 29, 0.14);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.case-card:hover:not(:disabled) {
+  box-shadow: 4px 6px 0 rgba(54, 43, 29, 0.2);
+  transform: translateY(-2px);
+}
+
+.case-card-off {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.cc-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cc-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: #6b5c3d;
+}
+
+.cc-titles {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cc-number {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cc-setting {
+  overflow-wrap: anywhere;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cc-rounds {
+  display: flex;
+  gap: 5px;
+}
+
+.cc-box {
+  width: 22px;
+  height: 12px;
+  border: 1.5px solid #6b5c3d;
+}
+
+.cc-box.on {
+  background: #6b5c3d;
+}
+
+.cc-open {
+  color: #6b5f45;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  transition: opacity 140ms ease, transform 140ms ease, color 140ms ease;
+}
+
+.case-card:hover .cc-open,
+.case-card:focus-visible .cc-open {
+  color: var(--stamp-red);
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.cc-off-label {
+  color: #706449;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Polaroid del culpable. */
+.cc-polaroid {
+  display: block;
+  width: 100px;
+  padding: 6px 6px 0;
+  background: #f1ebd9;
+  box-shadow: 2px 4px 9px rgba(0, 0, 0, 0.35);
+  transform: rotate(-4deg);
+}
+
+.case-card:nth-child(even) .cc-polaroid {
+  transform: rotate(3deg);
+}
+
+.cc-photo {
+  display: block;
+}
+
+.cc-photo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cc-name {
+  display: block;
+  padding: 3px 0 5px;
+  overflow: hidden;
+  color: #2a2620;
+  font-family: "Caveat", "Comic Sans MS", cursive;
+  font-size: 1.15rem;
+  line-height: 1.15;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-censor {
+  display: block;
+  width: 72px;
+  height: 15px;
+  margin: 7px auto 8px;
+  background: #0b0a08;
+}
+
+/* Sello grande de estado: mismo sello gastado y de doble borde de la portada. */
+.cc-stamp-zone {
+  display: flex;
+  justify-content: center;
+}
+
+.case-stamp.card-stamp {
+  --stamp-rot: -8deg;
+  position: relative;
+  top: auto;
+  right: auto;
+  padding: 6px 16px;
+  border-width: 5px;
+  font-size: 1.4rem;
+}
+
+.case-stamp.card-stamp::before {
+  inset: 3px;
+}
+
+.card-stamp-won {
+  --stamp-ink: #1f5c3a;
+}
+
+.card-stamp-open {
+  --stamp-ink: #3b3832;
+}
+
+/* Estado vacío: cajón de archivero. */
+.archive-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 0 20px;
+  text-align: center;
+}
+
+.drawer-art {
+  width: min(240px, 70%);
+  height: auto;
+}
+
+.archive-empty .empty-state {
+  max-width: 440px;
+  text-wrap: balance;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  .history-heading {
+    align-items: stretch;
+  }
+
+  .rank-badge {
+    width: 100%;
+  }
+
+  .archive-body {
+    padding: 12px;
+  }
+
+  .case-card {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px 14px;
+    padding: 14px;
+  }
+
+  .cc-polaroid {
+    width: 84px;
+  }
+
+  .cc-censor {
+    width: 58px;
+  }
+
+  .cc-name {
+    font-size: 1rem;
+  }
+
+  .cc-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .cc-setting {
+    font-size: 1.02rem;
+  }
+
+  .cc-stamp-zone {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-right: 6px;
+  }
+
+  .case-stamp.card-stamp {
+    padding: 4px 10px;
+    border-width: 4px;
+    font-size: 0.95rem;
+  }
+
+  .case-stamp.card-stamp::before {
+    inset: 3px;
+    border-width: 1.5px;
+  }
+
+  .archive-tab {
+    padding: 7px 10px 6px;
+    font-size: 0.6rem;
+  }
+
+  .archive-tab[aria-pressed="true"] {
+    padding-bottom: 9px;
+  }
+}
+
+@media (max-width: 380px) {
+  .history-panel {
+    padding: 22px 14px;
+  }
+
+  .archive-body {
+    padding: 8px;
+  }
+
+  .case-card {
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .cc-polaroid {
+    width: 70px;
+  }
+
+  .cc-censor {
+    width: 46px;
+  }
+
+  .cc-head {
+    gap: 8px;
+  }
+
+  .cc-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .cc-number {
+    overflow-wrap: anywhere;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-card,
+  .cc-open {
+    transition: none;
+  }
+
+  .case-card:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Polaroid del sospechoso en el encabezado del historial, entre el título y la placa de rango.
+   Va fuera del flujo (absoluta, pegada a la placa) para no estrechar ni envolver el título. */
+.history-heading {
+  position: relative;
+}
+
+.suspect-polaroid.suspect-polaroid-inline {
+  top: auto;
+  right: 302px; /* placa de rango (290px) + 12px de aire */
+  bottom: 2px;
+  width: 128px;
+}
+
+@media (max-width: 999px) {
+  .suspect-polaroid.suspect-polaroid-inline {
+    display: none; /* no cabe entre el título y la placa */
+  }
+}
+
+/* ---- Botón "Cómo jugar" junto al de idioma ---- */
+.masthead-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---- Página "Cómo jugar" ---- */
+.tutorial-panel {
+  width: min(960px, 100%);
+  margin: 5vh auto 0;
+  padding: clamp(24px, 5vw, 54px);
+}
+
+.tutorial-heading {
+  margin-top: 14px;
+  padding-bottom: 22px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.tutorial-heading h1 {
+  margin: 4px 0 12px;
+}
+
+.tut-step {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  padding: 26px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.tut-figure {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(54, 43, 29, 0.2);
+  background: rgba(255, 249, 229, 0.5);
+  pointer-events: none;
+}
+
+.tut-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tut-copy h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 1.35rem;
+}
+
+.tut-num {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 3px solid var(--stamp-red);
+  color: var(--stamp-red);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+  font-weight: 900;
+  transform: rotate(-6deg);
+}
+
+.tut-copy p,
+.tut-copy li {
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.tut-copy p {
+  margin: 0 0 8px;
+}
+
+.tut-copy ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.tut-copy li {
+  margin-bottom: 6px;
+}
+
+.tut-outro {
+  margin-top: 10px !important;
+  padding-left: 10px;
+  border-left: 3px solid var(--stamp-red);
+  font-style: italic;
+}
+
+/* Mini-maquetas del juego dentro de las figuras. */
+.tut-facts {
+  margin: 0;
+  gap: 6px;
+  grid-template-columns: 1fr;
+}
+
+.tut-facts .fact-box {
+  min-height: 0;
+  padding: 8px 10px;
+}
+
+.tut-facts .fact-value {
+  font-size: 0.7rem;
+}
+
+.tut-rounds {
+  display: grid;
+  gap: 8px;
+}
+
+.tut-round {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 9px 11px;
+  background: rgba(255, 248, 226, 0.8);
+  border: 1px solid rgba(54, 43, 29, 0.2);
+}
+
+.tut-round-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 5px;
+  grid-row: span 2;
+}
+
+.tut-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.tut-round-end {
+  color: var(--red);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tut-card {
+  max-width: 260px;
+  margin: 0 auto;
+}
+
+.tut-card:hover {
+  transform: none;
+}
+
+.tut-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tut-chat .chat-line {
+  font-size: 0.7rem;
+}
+
+.tut-pressure {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.tut-pressure-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+}
+
+.tut-pressure-num {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+
+.tut-pressure-col .pressure-meter {
+  margin: 0;
+}
+
+.tut-pressure-mood {
+  font-size: 0.6rem;
+  line-height: 1.3;
+}
+
+.tut-outcomes {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+
+.tut-outcome {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .tut-step {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .tut-figure {
+    max-width: 340px;
+  }
+
+  .masthead-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.tut-figure .tut-icon {
+  max-width: 110px;
+  margin: 0 auto;
+}
+
+.tut-chat .chat-line:not(.player) {
+  border: 1px solid rgba(54, 43, 29, 0.22);
 }
